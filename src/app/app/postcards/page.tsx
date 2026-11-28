@@ -1,14 +1,15 @@
 'use client';
 
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ImagePreview } from '@/components/ImagePreview';
+import { Lightbox } from '@/components/Lightbox';
 import { apiFetch } from '@/lib/api';
 import { postcardImageUrl, type Postcard } from '@/lib/postcards';
 import { relativeTime } from '@/lib/relative-time';
 import { useBackToDismiss } from '@/lib/use-back-to-dismiss';
-import { useLoad } from '@/lib/use-load';
 import { postcardLabel } from '@/app/app/NewPostcards';
+
+const PAGE_SIZE = 5;
 
 interface SessionGroup {
   sessionId: string;
@@ -20,19 +21,21 @@ interface OpenImage {
   file: string;
 }
 
-/** Postcards come newest first, so each session's group lands where its newest one does. */
+/**
+ * Postcards come newest first, and a session's run of them shares one heading, so a page loaded
+ * below only ever adds beneath what is already shown.
+ */
 function groupBySession(postcards: Postcard[]): SessionGroup[] {
-  const groups = new Map<string, Postcard[]>();
+  const groups: SessionGroup[] = [];
   for (const postcard of postcards) {
-    groups.set(postcard.sessionId, [
-      ...(groups.get(postcard.sessionId) ?? []),
-      postcard,
-    ]);
+    const last = groups.at(-1);
+    if (last?.sessionId === postcard.sessionId) {
+      last.postcards.push(postcard);
+    } else {
+      groups.push({ sessionId: postcard.sessionId, postcards: [postcard] });
+    }
   }
-  return [...groups].map(([sessionId, grouped]) => ({
-    sessionId,
-    postcards: grouped,
-  }));
+  return groups;
 }
 
 function checkoutLabel(postcard: Postcard): string {
@@ -46,48 +49,97 @@ export default function PostcardsPage() {
   // useSearchParams opts a static route out of prerendering only inside a boundary.
   return (
     <Suspense>
-      <Postcards />
+      <SessionPostcards />
     </Suspense>
   );
 }
 
-/**
- * Every postcard sessions sent with `claudex postcard`, or one session's with `?session=`,
- * grouped by the session that sent them under the project and worktree it works in. The ones
- * not seen before are marked new for this visit, and seen from the next.
- */
-function Postcards() {
-  const router = useRouter();
+function SessionPostcards() {
   const session = useSearchParams().get('session');
+  return <Postcards key={session} session={session} />;
+}
+
+/**
+ * Every postcard sessions sent with `claudex postcard`, or one session's with `?session=`, under
+ * the project and worktree the session works in: the newest few, and a few more each time the
+ * bottom of the list is reached. The ones not seen before are marked new for this visit, and
+ * seen from the next.
+ */
+function Postcards({ session }: { session: string | null }) {
+  const router = useRouter();
   const [postcards, setPostcards] = useState<Postcard[] | null>(null);
+  const [more, setMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<OpenImage | null>(null);
+  const loading = useRef(false);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLElement>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch(
-      session
-        ? `/api/postcards?session=${encodeURIComponent(session)}`
-        : '/api/postcards'
+  const loadPage = useCallback(
+    async (after: string | null) => {
+      if (loading.current) return;
+      loading.current = true;
+      try {
+        const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
+        if (session) params.set('session', session);
+        if (after) params.set('after', after);
+        const res = await fetch(`/api/postcards?${params}`);
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || 'Could not read the postcards');
+          return;
+        }
+        const page: Postcard[] = data.postcards;
+        setPostcards((shown) => (after ? [...(shown ?? []), ...page] : page));
+        setMore(data.more);
+        setError(null);
+        const unseen = page.filter((p) => !p.seen).map((p) => p.id);
+        if (unseen.length > 0) {
+          await apiFetch('/api/postcards', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ seen: unseen }),
+          });
+        }
+      } finally {
+        loading.current = false;
+      }
+    },
+    [session]
+  );
+
+  useEffect(() => {
+    loadPage(null);
+  }, [loadPage]);
+
+  const lastId = postcards?.at(-1)?.id ?? null;
+
+  useEffect(() => {
+    const target = sentinel.current;
+    const list = listRef.current;
+    if (!target || !list || !more || lastId === null) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadPage(lastId);
+      },
+      { rootMargin: '200px 0px' }
     );
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || 'Could not read the postcards');
-      return;
-    }
-    const loaded: Postcard[] = data.postcards;
-    setPostcards(loaded);
-    setError(null);
-    const unseen = loaded.filter((p) => !p.seen).map((p) => p.id);
-    if (unseen.length > 0) {
-      await apiFetch('/api/postcards', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seen: unseen }),
-      });
-    }
-  }, [session]);
+    // Until its images arrive the list is too short to scroll, and its bottom would already be in
+    // view. An image that fails to load still counts as arrived.
+    let cancelled = false;
+    Promise.all(
+      [...list.querySelectorAll('img')].map((img) =>
+        img.decode().catch(() => {})
+      )
+    ).then(() => {
+      if (!cancelled) observer.observe(target);
+    });
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [more, lastId, loadPage]);
 
-  useLoad(load);
   useBackToDismiss(open !== null, () => setOpen(null));
 
   const groups = postcards ? groupBySession(postcards) : [];
@@ -127,7 +179,7 @@ function Postcards() {
         </div>
       </header>
 
-      <main className="p-4 space-y-6">
+      <main ref={listRef} className="p-4 space-y-6">
         {error ? (
           <div className="p-4 rounded-lg border border-red-500/50 bg-red-500/10">
             <div className="text-sm font-medium text-red-500 mb-1">
@@ -148,7 +200,7 @@ function Postcards() {
             <section key={group.sessionId} className="space-y-3">
               {!session && (
                 <h2 className="flex items-baseline gap-2 text-sm">
-                  <span className="font-medium text-rose-400 truncate">
+                  <span className="font-medium text-violet-400 truncate">
                     {checkoutLabel(group.postcards[0])}
                   </span>
                   <span className="shrink-0 text-xs text-foreground/40">
@@ -166,41 +218,23 @@ function Postcards() {
             </section>
           ))
         )}
+        {more && (
+          <div
+            ref={sentinel}
+            className="text-center text-sm text-foreground/50 py-4"
+          >
+            Loading more...
+          </div>
+        )}
       </main>
 
       {open && (
-        <div className="fixed inset-0 z-40 flex flex-col bg-background">
-          <header className="border-b border-foreground/10 px-4 py-3 flex items-center gap-3">
-            <button
-              onClick={() => setOpen(null)}
-              aria-label="Close"
-              className="text-foreground/50 hover:text-foreground transition-colors"
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 19l-7-7 7-7"
-                />
-              </svg>
-            </button>
-            <div className="flex-1 min-w-0 text-sm line-clamp-2">
-              {open.postcard.caption}
-            </div>
-          </header>
-          <div className="flex-1 min-h-0">
-            <ImagePreview
-              src={postcardImageUrl(open.postcard.id, open.file)}
-              alt={open.postcard.caption}
-            />
-          </div>
-        </div>
+        <Lightbox
+          src={postcardImageUrl(open.postcard.id, open.file)}
+          alt={open.postcard.caption}
+          caption={open.postcard.caption}
+          onClose={() => setOpen(null)}
+        />
       )}
     </div>
   );
@@ -218,7 +252,7 @@ function PostcardCard({
       className={`rounded-lg border overflow-hidden ${
         postcard.seen
           ? 'border-foreground/10 bg-foreground/5'
-          : 'border-rose-500/40 bg-rose-500/10'
+          : 'border-violet-500/40 bg-violet-500/10'
       }`}
     >
       <div className="space-y-px">
@@ -240,7 +274,7 @@ function PostcardCard({
       <div className="p-3 space-y-1">
         <div className="flex items-center gap-2 text-xs text-foreground/50">
           {!postcard.seen && (
-            <span className="px-1.5 rounded bg-rose-500 text-white font-medium">
+            <span className="px-1.5 rounded bg-violet-500 text-white font-medium">
               New
             </span>
           )}

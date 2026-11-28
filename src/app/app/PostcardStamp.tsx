@@ -10,8 +10,9 @@ export function postcardsUrl(sessionId?: string): string {
 }
 
 /**
- * A postage stamp: a dashed white perforation inside a rose ring. It stands beside the "?" block
- * in a session's header while the session has sent postcards, carrying how many are unseen.
+ * A postage stamp: a dashed white perforation inside a violet ring, the colour Claude Asks wears.
+ * It stands beside the "?" block in a session's header while the session has sent postcards,
+ * carrying how many are unseen.
  */
 export function PostcardStamp({
   sessionId,
@@ -24,7 +25,7 @@ export function PostcardStamp({
     <Link
       href={postcardsUrl(sessionId)}
       aria-label={`The session's postcards, ${postcards.unseen} new`}
-      className="relative shrink-0 w-9 h-9 flex items-center justify-center rounded-[3px] bg-rose-500 border-2 border-dashed border-white/80 ring-2 ring-rose-500 text-white shadow-sm active:translate-y-0.5 transition-transform"
+      className="relative shrink-0 w-9 h-9 flex items-center justify-center rounded-[3px] bg-violet-500 border-2 border-dashed border-white/80 ring-2 ring-violet-500 text-white shadow-sm active:translate-y-0.5 transition-transform"
     >
       <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
         <circle cx="14" cy="6" r="2.25" />

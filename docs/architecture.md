@@ -17,7 +17,8 @@ and across projects, from the front page:
 - Read and launch handoffs, and accept commits, parked from the desktop
 - Answer the questions Claude asks while I am away from the desktop, or deny them
 - Look at the postcards sessions send (`claudex postcard`): images with a caption, filed by
-  project, worktree and session, new ones flagged on the front page and in the session's header
+  project, worktree and session, five at a time with more as the list scrolls, each image opening
+  full screen to pinch and zoom; new ones flagged on the front page and in the session's header
 - Edit a session's input box handed over from the desk (`claudex edit-remote`), then submit or
   save it back
 - Keep a scratchpad on the device

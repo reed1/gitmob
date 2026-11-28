@@ -39,7 +39,7 @@ export function NewPostcards({ hidden }: { hidden: boolean }) {
   return (
     <Link
       href={postcardsUrl()}
-      className="flex items-center gap-3 p-2 pr-3 rounded-lg border border-rose-500/40 bg-rose-500/10 active:opacity-80"
+      className="flex items-center gap-3 p-2 pr-3 rounded-lg border border-violet-500/40 bg-violet-500/10 active:opacity-80"
     >
       <div className="flex -space-x-3 shrink-0">
         {unseen.slice(0, THUMBNAIL_COUNT).map((postcard) => (
@@ -53,7 +53,7 @@ export function NewPostcards({ hidden }: { hidden: boolean }) {
         ))}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-rose-400">
+        <div className="text-sm font-medium text-violet-400">
           {unseen.length === 1
             ? 'New postcard'
             : `${unseen.length} new postcards`}
@@ -63,7 +63,7 @@ export function NewPostcards({ hidden }: { hidden: boolean }) {
         </div>
       </div>
       <svg
-        className="w-4 h-4 shrink-0 text-rose-400/60"
+        className="w-4 h-4 shrink-0 text-violet-400/60"
         fill="none"
         stroke="currentColor"
         viewBox="0 0 24 24"

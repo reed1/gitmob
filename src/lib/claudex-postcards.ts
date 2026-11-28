@@ -29,28 +29,50 @@ function runClaudexPostcard(args: string[]): Promise<string> {
   });
 }
 
-/** Newest first. */
-export async function listPostcards(): Promise<Postcard[]> {
-  const rows: ClaudexPostcard[] = JSON.parse(
-    await runClaudexPostcard(['list'])
-  );
-  if (rows.length === 0) return [];
+/**
+ * Newest first, `session` narrowing them to one session's. A page is `limit` of them, following
+ * the postcard `after` when given, so postcards sent meanwhile do not shift it.
+ */
+export async function listPostcards({
+  session,
+  after,
+  limit,
+}: {
+  session: string | null;
+  after: string | null;
+  limit: number | null;
+}): Promise<{ postcards: Postcard[]; more: boolean }> {
+  const all: ClaudexPostcard[] = JSON.parse(await runClaudexPostcard(['list']));
+  const rows = session ? all.filter((row) => row.session_id === session) : all;
+  const start =
+    after === null ? 0 : rows.findIndex((row) => row.id === after) + 1;
+  if (start === 0 && after !== null) {
+    throw new Error(`No postcard ${after}`);
+  }
+  const end = limit === null ? rows.length : start + limit;
+  const page = rows.slice(start, end);
+  const more = end < rows.length;
+  if (page.length === 0) return { postcards: [], more };
+
   const { projects } = await getProjectsWithWorktrees();
-  return rows.map((row) => {
-    const project = projectHolding(projects, row.cwd);
-    return {
-      id: row.id,
-      sessionId: row.session_id,
-      cwd: row.cwd,
-      projectId: project?.id ?? null,
-      canonicalProjectId: project?.canonicalId ?? null,
-      worktreeName: project?.worktreeName ?? null,
-      createdAt: row.created_at,
-      caption: row.caption,
-      images: row.images.map((image) => image.file),
-      seen: row.seen_at !== null,
-    };
-  });
+  return {
+    postcards: page.map((row) => {
+      const project = projectHolding(projects, row.cwd);
+      return {
+        id: row.id,
+        sessionId: row.session_id,
+        cwd: row.cwd,
+        projectId: project?.id ?? null,
+        canonicalProjectId: project?.canonicalId ?? null,
+        worktreeName: project?.worktreeName ?? null,
+        createdAt: row.created_at,
+        caption: row.caption,
+        images: row.images.map((image) => image.file),
+        seen: row.seen_at !== null,
+      };
+    }),
+    more,
+  };
 }
 
 /** Where claudex keeps one of the postcard's images; null for a file it does not have. */

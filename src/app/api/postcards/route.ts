@@ -3,16 +3,26 @@ import { errorResponse } from '@/lib/error-response';
 import { listPostcards, markPostcardsSeen } from '@/lib/claudex-postcards';
 import { isPostcardId } from '@/lib/postcards';
 
-/** Every postcard, newest first; `?session=` narrows them to one session's. */
+/**
+ * Every postcard, newest first; `?session=` narrows them to one session's, and `?limit=` takes a
+ * page of them, after the postcard `?after=` names.
+ */
 export async function GET(request: NextRequest) {
-  const session = request.nextUrl.searchParams.get('session');
+  const params = request.nextUrl.searchParams;
+  const after = params.get('after');
+  const limitParam = params.get('limit');
+  const limit = limitParam === null ? null : Number(limitParam);
+  if (
+    (after !== null && !isPostcardId(after)) ||
+    (limit !== null && !(Number.isInteger(limit) && limit > 0))
+  ) {
+    return NextResponse.json({ error: 'Unexpected page' }, { status: 400 });
+  }
+
   try {
-    const postcards = await listPostcards();
-    return NextResponse.json({
-      postcards: session
-        ? postcards.filter((postcard) => postcard.sessionId === session)
-        : postcards,
-    });
+    return NextResponse.json(
+      await listPostcards({ session: params.get('session'), after, limit })
+    );
   } catch (err) {
     return errorResponse(request, err, 'claudex postcard failed');
   }
