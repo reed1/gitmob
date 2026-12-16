@@ -159,6 +159,12 @@ export function SessionTranscript({
                 >
                   Agenda
                 </button>
+                <button
+                  onClick={() => onOpenView('plan')}
+                  className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10 whitespace-nowrap"
+                >
+                  Plan
+                </button>
                 <div className="my-1 border-t border-foreground/10" />
                 <button
                   onClick={() => {

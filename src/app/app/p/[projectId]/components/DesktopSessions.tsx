@@ -189,6 +189,15 @@ export function DesktopSessions({
                       >
                         Agenda
                       </button>
+                      <button
+                        onClick={() => {
+                          setMenuWindowId(null);
+                          onOpenWindow(session.windowId, 'plan');
+                        }}
+                        className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10"
+                      >
+                        Plan
+                      </button>
                     </>
                   )}
                   <div className="my-1 border-t border-foreground/10" />

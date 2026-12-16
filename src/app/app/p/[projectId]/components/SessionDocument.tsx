@@ -10,8 +10,19 @@ import {
 } from '@/app/app/KebabMenu';
 import { projectApiPath } from '@/lib/project-paths';
 
-/** The points an open window's session keeps to revisit, read through `claudex agenda`. */
-export function SessionAgenda({
+export type SessionDocumentKind = 'agenda' | 'plan';
+
+const DOCUMENT_NAMES: Record<SessionDocumentKind, string> = {
+  agenda: 'Agenda',
+  plan: 'Plan',
+};
+
+/**
+ * A markdown file an open window's session keeps: its agenda, the points it keeps to revisit,
+ * or the plan Claude Code's /plan has it write.
+ */
+export function SessionDocument({
+  doc,
   projectId,
   sessionId,
   lookingUp,
@@ -19,6 +30,7 @@ export function SessionAgenda({
   onBack,
   onOpenView,
 }: {
+  doc: SessionDocumentKind;
   projectId: string;
   sessionId: string | null;
   /** The window's session is not known yet, so neither is whether it has one. */
@@ -36,19 +48,19 @@ export function SessionAgenda({
     setLoading(true);
     try {
       const res = await fetch(
-        `${projectApiPath(projectId)}/agenda?session=${encodeURIComponent(sessionId)}`
+        `${projectApiPath(projectId)}/session-document?doc=${doc}&session=${encodeURIComponent(sessionId)}`
       );
       const data = await res.json();
       if (res.ok) {
         setContent(data.content);
         setError(null);
       } else {
-        setError(data.error || 'Could not read the agenda');
+        setError(data.error || `Could not read the ${doc}`);
       }
     } finally {
       setLoading(false);
     }
-  }, [projectId, sessionId]);
+  }, [doc, projectId, sessionId]);
 
   useEffect(() => {
     load();
@@ -78,16 +90,23 @@ export function SessionAgenda({
         <div className="flex-1 min-w-0">
           <div className="font-medium truncate">{title}</div>
           <div className="text-xs text-foreground/40 truncate">
-            {loading ? 'Loading...' : 'Agenda'}
+            {loading ? 'Loading...' : DOCUMENT_NAMES[doc]}
           </div>
         </div>
-        <KebabMenu label="Agenda actions">
+        <KebabMenu label={`${DOCUMENT_NAMES[doc]} actions`}>
           <KebabMenuItem onSelect={() => onOpenView('terminal')}>
             Terminal
           </KebabMenuItem>
           <KebabMenuItem onSelect={() => onOpenView('transcript')}>
             Transcript
           </KebabMenuItem>
+          {(['agenda', 'plan'] as const)
+            .filter((other) => other !== doc)
+            .map((other) => (
+              <KebabMenuItem key={other} onSelect={() => onOpenView(other)}>
+                {DOCUMENT_NAMES[other]}
+              </KebabMenuItem>
+            ))}
           <KebabMenuSeparator />
           <KebabMenuItem onSelect={load} disabled={loading || !sessionId}>
             Refresh
@@ -114,7 +133,7 @@ export function SessionAgenda({
 
         {content?.trim() === '' && (
           <div className="text-foreground/40">
-            This session has no agenda yet.
+            There is no {doc} for this session.
           </div>
         )}
 

@@ -17,6 +17,7 @@ docs; how it is called is in the module. Paths under `rlocal/` are in `~/.dotfil
 | `claudex postcard`                | images a session sends the user               | `src/lib/claudex-postcards.ts`                         | `rlocal/app/claudex/claudex-postcard`       |
 | `claudex edit-remote`             | input boxes handed over from the desk         | `src/lib/desktop.ts`                                   | `rlocal/app/claudex/claudex-edit-remote`    |
 | `claudex agenda`                  | a session's agenda                            | `src/lib/desktop.ts`                                   | `rlocal/app/claudex/claudex-agenda`         |
+| `claudex plan`                    | the plan Claude Code's /plan had it write     | `src/lib/desktop.ts`                                   | `rlocal/app/claudex/claudex-plan`           |
 | `recall`                          | past sessions                                 | `src/lib/recall.ts`                                    | https://github.com/zippoxer/recall          |
 | `gg kitty-commit`                 | parked commits                                | `src/lib/pending-commits.ts`                           | `rlocal/app/gg/CLAUDE.md`                   |
 | `gg hold`                         | the hold on autopush and auto-pull            | `src/lib/gg-hold.ts`                                   | `rlocal/app/gg/gg-hold`                     |

@@ -49,7 +49,7 @@ export function DesktopScreenView({
   title: string;
   hasAgenda: boolean;
   onBack: () => void;
-  /** Absent for a window without a Claude session, which has neither transcript nor agenda. */
+  /** Absent for a window without a Claude session, which has no transcript, agenda or plan. */
   onOpenView?: (view: WindowView) => void;
 }) {
   const [content, setContent] = useState('');
@@ -217,6 +217,9 @@ export function DesktopScreenView({
                 disabled={!hasAgenda}
               >
                 Agenda
+              </KebabMenuItem>
+              <KebabMenuItem onSelect={() => onOpenView('plan')}>
+                Plan
               </KebabMenuItem>
               <KebabMenuSeparator />
             </>

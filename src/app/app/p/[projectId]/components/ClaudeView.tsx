@@ -6,7 +6,7 @@ import { DesktopScreenView } from './DesktopScreenView';
 import { DesktopSessions } from './DesktopSessions';
 import { RecallSearch } from './RecallSearch';
 import { RecallTranscript } from './RecallTranscript';
-import { SessionAgenda } from './SessionAgenda';
+import { SessionDocument } from './SessionDocument';
 import { SessionTranscript } from './SessionTranscript';
 import { usePoll } from '@/lib/use-load';
 import { projectApiPath, projectPagePath } from '@/lib/project-paths';
@@ -33,7 +33,7 @@ export interface DesktopSession {
   hasAgenda: boolean;
 }
 
-export type WindowView = 'terminal' | 'transcript' | 'agenda';
+export type WindowView = 'terminal' | 'transcript' | 'agenda' | 'plan';
 
 /**
  * recall reads Claude transcripts alone and agendas are kept by Claude sessions; Codex records
@@ -140,9 +140,10 @@ export function ClaudeView({
         />
       );
     }
-    if (viewParam === 'agenda') {
+    if (viewParam === 'agenda' || viewParam === 'plan') {
       return (
-        <SessionAgenda
+        <SessionDocument
+          doc={viewParam}
           projectId={projectId}
           sessionId={sessionId}
           lookingUp={sessions === null}

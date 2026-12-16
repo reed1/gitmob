@@ -199,6 +199,13 @@ export async function readSessionAgenda(sessionId: string): Promise<string> {
   return readFile(path.trim(), 'utf8');
 }
 
+/** `claudex plan` prints the plan Claude Code's /plan had the session write, nothing if none. */
+export function readSessionPlan(sessionId: string): Promise<string> {
+  return run('claudex', ['plan'], {
+    env: { ...process.env, CLAUDE_CODE_SESSION_ID: sessionId },
+  });
+}
+
 function toDesktopSession(row: ClaudexSessionRow): DesktopSession {
   return {
     windowId: row.window_id,

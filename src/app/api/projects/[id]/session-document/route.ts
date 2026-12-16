@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { errorResponse } from '@/lib/error-response';
 import { getProject } from '@/lib/projects';
-import { readSessionAgenda } from '@/lib/desktop';
+import { readSessionAgenda, readSessionPlan } from '@/lib/desktop';
 
-/** claudex names the agenda file after the session, so anything else would be a path. */
+/** Both documents are found by the session id, so anything else would be a path. */
 const SESSION_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -26,9 +26,22 @@ export async function GET(
     );
   }
 
+  const doc = request.nextUrl.searchParams.get('doc');
+  let read: (sessionId: string) => Promise<string>;
+  if (doc === 'agenda') {
+    read = readSessionAgenda;
+  } else if (doc === 'plan') {
+    read = readSessionPlan;
+  } else {
+    return NextResponse.json(
+      { error: `Unexpected document: ${doc}` },
+      { status: 400 }
+    );
+  }
+
   try {
-    return NextResponse.json({ content: await readSessionAgenda(sessionId) });
+    return NextResponse.json({ content: await read(sessionId) });
   } catch (err) {
-    return errorResponse(request, err, 'claudex agenda failed');
+    return errorResponse(request, err, `Reading the ${doc} failed`);
   }
 }
