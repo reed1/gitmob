@@ -1,4 +1,4 @@
-import { isCustomModel, isProvider } from '@/lib/desktop';
+import { isBrowserChoice, isCustomModel, isProvider } from '@/lib/desktop';
 import { NextRequest, NextResponse } from 'next/server';
 import { errorResponse } from '@/lib/error-response';
 import { getProject } from '@/lib/projects';
@@ -78,8 +78,11 @@ export async function POST(
           { status: 400 }
         );
       }
-      if (typeof browser !== 'boolean') {
-        return NextResponse.json({ error: 'Missing browser' }, { status: 400 });
+      if (!isBrowserChoice(provider, browser)) {
+        return NextResponse.json(
+          { error: `Unexpected browser for ${provider}: ${browser}` },
+          { status: 400 }
+        );
       }
 
       const initialPrompt = typeof prompt === 'string' ? prompt.trim() : '';

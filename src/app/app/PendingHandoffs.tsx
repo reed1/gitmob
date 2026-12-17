@@ -15,6 +15,7 @@ import { CollapsedRows } from './CollapsedRows';
 import { KebabMenu, KebabMenuItem, KebabMenuToggle } from './KebabMenu';
 import { SpeakButton } from './SpeakButton';
 import { useModelCatalog } from '@/lib/use-model-catalog';
+import { takesBrowser } from '@/lib/desktop-models';
 import { projectPagePath } from '@/lib/project-paths';
 
 interface PendingHandoff {
@@ -126,10 +127,11 @@ export function PendingHandoffs({
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const { catalog, error: catalogError } = useModelCatalog();
   const [sessionModel, setSessionModel] = useSessionModel(catalog);
-  const [browser, setBrowser] = useState(false);
+  const [browser, setBrowser] = useState(true);
   const [launching, setLaunching] = useState(false);
 
   const open = handoffs.find((handoff) => handoff.id === openId) ?? null;
+  const offersBrowser = !!sessionModel && takesBrowser(sessionModel.provider);
 
   const fetchHandoffs = useCallback(async () => {
     const res = await fetch('/api/handoffs');
@@ -144,7 +146,7 @@ export function PendingHandoffs({
     setPrompt(handoff.prompt);
     setInitialPrompt(handoff.prompt);
     setSessionModel(undefined);
-    setBrowser(false);
+    setBrowser(true);
     setOpenId(handoff.id);
   };
 
@@ -168,7 +170,7 @@ export function PendingHandoffs({
             model: sessionModel.model,
             effort: sessionModel.effort,
           },
-          browser,
+          browser: offersBrowser && browser,
         }),
       });
       // A launch that failed leaves the handoff parked, and the box open on the text to fix.
@@ -244,11 +246,13 @@ export function PendingHandoffs({
                   handoff={open}
                   onRemoved={fetchHandoffs}
                   sessionOptions={
-                    <KebabMenuToggle
-                      label="Browser"
-                      checked={browser}
-                      onChange={setBrowser}
-                    />
+                    offersBrowser && (
+                      <KebabMenuToggle
+                        label="Browser"
+                        checked={browser}
+                        onChange={setBrowser}
+                      />
+                    )
                   }
                 />
               </div>

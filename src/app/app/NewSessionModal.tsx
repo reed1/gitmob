@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { launchDesktopSession } from '@/lib/desktop-client';
+import { takesBrowser } from '@/lib/desktop-models';
 import { useModelCatalog } from '@/lib/use-model-catalog';
 import { Modal } from './Modal';
 import { KebabMenu, KebabMenuToggle } from './KebabMenu';
@@ -27,7 +28,8 @@ import { projectPagePath } from '@/lib/project-paths';
  * thing sent to a session already makes. A second composer only means the two drift: the front page kept
  * its own for a while, and it was the one without a Speak button.
  *
- * Browser gives the session the project's agent Chrome as its `browser` MCP server.
+ * Browser, ticked from the start, gives the session the project's agent Chrome as its `browser`
+ * MCP server. It is offered only for a provider that can have one.
  *
  * Worktree opens the session in a new worktree instead, on a branch forked off main — named by
  * hand, or suggested from the opening prompt. A worktree is a project of its own, so the page
@@ -50,7 +52,7 @@ export function NewSessionModal({
   const { catalog, error: catalogError } = useModelCatalog();
   const [sessionModel, setSessionModel] = useSessionModel(catalog);
   const [inWorktree, setInWorktree] = useState(false);
-  const [browser, setBrowser] = useState(false);
+  const [browser, setBrowser] = useState(true);
   const [branch, setBranch] = useState('');
   const [suggesting, setSuggesting] = useState(false);
   const [prompt, setPrompt] = useState(initialPrompt);
@@ -60,6 +62,7 @@ export function NewSessionModal({
   const uploads = useImageUploads();
 
   const missingBranch = inWorktree && branch.trim() === '';
+  const offersBrowser = !!sessionModel && takesBrowser(sessionModel.provider);
 
   const suggestBranch = async () => {
     setSuggesting(true);
@@ -85,7 +88,7 @@ export function NewSessionModal({
         prompt: withImagePaths(uploads.images, prompt.trim()),
         branch: inWorktree ? branch.trim() : '',
         customModel: { model: sessionModel.model, effort: sessionModel.effort },
-        browser,
+        browser: offersBrowser && browser,
       });
       if (launchedIn === null) return;
 
@@ -113,11 +116,13 @@ export function NewSessionModal({
             checked={inWorktree}
             onChange={setInWorktree}
           />
-          <KebabMenuToggle
-            label="Browser"
-            checked={browser}
-            onChange={setBrowser}
-          />
+          {offersBrowser && (
+            <KebabMenuToggle
+              label="Browser"
+              checked={browser}
+              onChange={setBrowser}
+            />
+          )}
           <ImageUploadMenuItem uploads={uploads} />
         </KebabMenu>
       }

@@ -5,6 +5,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import type { CommonCommand, SpecialKey } from './desktop-keys';
 import type { CustomModel, ModelCatalog } from './desktop-models';
+import { takesBrowser } from './desktop-models';
 import type { PendingQuestion, Question, Reply } from './claude-questions';
 import type { SessionPostcards } from './postcards';
 import { getProjectsWithWorktrees, projectHolding } from './projects';
@@ -112,7 +113,10 @@ export interface DesktopLaunch {
   title?: string;
   /** Reopens that conversation instead of starting an empty one — see below. */
   resumeSessionId?: string;
-  /** Gives the session the project's agent Chrome as its `browser` MCP server. */
+  /**
+   * Gives the session the project's agent Chrome as its `browser` MCP server, or no browser at
+   * all. Only a provider that `takesBrowser` can have one.
+   */
   browser: boolean;
 }
 
@@ -134,6 +138,9 @@ export interface DesktopLaunch {
 export async function launchDesktopSession(
   launch: DesktopLaunch
 ): Promise<void> {
+  if (!isBrowserChoice(launch.provider, launch.browser)) {
+    throw new Error(`${launch.provider} takes no browser`);
+  }
   await run('rv', ['open', launch.projectId, '--focus-ide'], {
     timeout: OPEN_TIMEOUT_MS,
   });
@@ -171,7 +178,8 @@ function runKitty(
       : []),
     ...(launch.title ? ['--title', launch.title] : []),
     ...(launch.resumeSessionId ? ['--resume', launch.resumeSessionId] : []),
-    ...(launch.browser ? ['--browser', 'agent'] : []),
+    '--browser',
+    launch.browser ? 'agent' : 'none',
     ...(promptFile ? ['--submit', '--file', promptFile, '--rm-file'] : []),
   ]);
 }
@@ -455,6 +463,10 @@ export async function getModelCatalog(): Promise<ModelCatalog> {
 export async function isProvider(value: unknown): Promise<boolean> {
   const catalog = await getModelCatalog();
   return catalog.providers.some((provider) => provider.id === value);
+}
+
+export function isBrowserChoice(provider: string, value: unknown): boolean {
+  return value === false || (value === true && takesBrowser(provider));
 }
 
 export async function isCustomModel(
