@@ -319,19 +319,22 @@ function toPendingEdit(row: ClaudexEditRow): PendingEdit {
 
 /**
  * The screen, the question its session is blocked on while the user is away, its input box
- * when `claudex edit-remote` has handed that here, and how many postcards its session has sent.
+ * when `claudex edit-remote` has handed that here, how many postcards its session has sent,
+ * and — when the screen shows an image — how many images the session has.
  */
 export async function getSessionScreen(windowId: string): Promise<{
   content: string;
   question: PendingQuestion | null;
   edit: PendingEdit | null;
   postcards: SessionPostcards;
+  images: number;
 }> {
   const result: {
     content: string;
     question: ClaudexQuestionRow | null;
     edit: ClaudexEditRow | null;
     postcards: SessionPostcards;
+    images: number;
   } = JSON.parse(await claudexDesktop(['screen', windowId, '--json']));
   return {
     content: result.content,
@@ -340,7 +343,16 @@ export async function getSessionScreen(windowId: string): Promise<{
       : null,
     edit: result.edit && toPendingEdit(result.edit),
     postcards: result.postcards,
+    images: result.images,
   };
+}
+
+/** The file claudex wrote the window's session image to, the session's images counted from 0. */
+export async function sessionImagePath(
+  windowId: string,
+  position: number
+): Promise<string> {
+  return (await claudexDesktop(['image', windowId, String(position)])).trim();
 }
 
 /** Every question a session is blocked on, oldest first. */

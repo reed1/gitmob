@@ -7,7 +7,8 @@
 - Browse files, review changes, commit, push and deploy
 - Start, stop and watch the project's run commands; toggle sudo
 - Run CLI commands as detached jobs that notify when they finish
-- Start, watch, type into and resume Claude and Codex sessions; search past ones
+- Start, watch, type into and resume Claude and Codex sessions; search past ones. A session's
+  screen draws the images Claude Code shows inline, each opening full screen to pinch and zoom
 - Manage worktrees, todos and pinboard notes
 - See when `gg hold` is holding its autopush and auto-pull, and release it
 

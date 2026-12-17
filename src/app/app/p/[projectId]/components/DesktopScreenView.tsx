@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { SendKeysModal, SendTextModal } from './DesktopSendModals';
 import { addToast, apiFetch } from '@/lib/api';
 import { COMMON_COMMANDS, type CommonCommand } from '@/lib/desktop-keys';
@@ -17,6 +17,9 @@ import {
 import type { PendingQuestion } from '@/lib/claude-questions';
 import type { PendingEdit } from '@/lib/remote-edits';
 import type { SessionPostcards } from '@/lib/postcards';
+import { screenPieces } from '@/lib/screen-images';
+import { Lightbox } from '@/components/Lightbox';
+import { ScreenImageCell } from './ScreenImageCell';
 import type { WindowView } from './ClaudeView';
 
 /** A physical keycap: a raised grey box, its thick bottom border reading as the key's side. */
@@ -64,6 +67,8 @@ export function DesktopScreenView({
   const [edit, setEdit] = useState<PendingEdit | null>(null);
   const [openEditId, setOpenEditId] = useState<string | null>(null);
   const [postcards, setPostcards] = useState<SessionPostcards | null>(null);
+  const [sessionImages, setSessionImages] = useState(0);
+  const [openImage, setOpenImage] = useState<number | null>(null);
   // An edit is handed over from the desk to be worked on here, so it opens the moment it shows
   // up — once: closed, it stays behind its button.
   const seenEditIds = useRef(new Set<string>());
@@ -82,6 +87,7 @@ export function DesktopScreenView({
         setQuestion(data.question);
         setEdit(data.edit);
         setPostcards(data.postcards);
+        setSessionImages(data.images);
         if (data.edit && !seenEditIds.current.has(data.edit.id)) {
           seenEditIds.current.add(data.edit.id);
           setOpenEditId(data.edit.id);
@@ -112,6 +118,13 @@ export function DesktopScreenView({
       clearInterval(interval);
     };
   }, [fetchScreen, paused]);
+
+  const pieces = useMemo(
+    () => screenPieces(content, sessionImages),
+    [content, sessionImages]
+  );
+  const imageSrc = (position: number) =>
+    `${projectApiPath(projectId)}/desktop/image?window=${encodeURIComponent(windowId)}&position=${position}`;
 
   const acceptPrompt = async () => {
     const res = await apiFetch(`${projectApiPath(projectId)}/desktop`, {
@@ -349,7 +362,22 @@ export function DesktopScreenView({
             wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
           }`}
         >
-          {content || '(empty)'}
+          {content
+            ? pieces.map((piece, index) =>
+                typeof piece === 'string' ? (
+                  piece
+                ) : (
+                  <ScreenImageCell
+                    key={piece.position ?? `blank-${index}`}
+                    image={piece}
+                    src={
+                      piece.position === null ? null : imageSrc(piece.position)
+                    }
+                    onOpen={() => setOpenImage(piece.position)}
+                  />
+                )
+              )
+            : '(empty)'}
         </pre>
       )}
 
@@ -386,6 +414,14 @@ export function DesktopScreenView({
             setOpenEditId(null);
             setEdit(null);
           }}
+        />
+      )}
+
+      {openImage !== null && (
+        <Lightbox
+          src={imageSrc(openImage)}
+          alt="An image in the session"
+          onClose={() => setOpenImage(null)}
         />
       )}
 
