@@ -78,7 +78,7 @@ export async function POST(
           { status: 400 }
         );
       }
-      if (!isBrowserChoice(provider, browser)) {
+      if (!(await isBrowserChoice(provider, browser))) {
         return NextResponse.json(
           { error: `Unexpected browser for ${provider}: ${browser}` },
           { status: 400 }

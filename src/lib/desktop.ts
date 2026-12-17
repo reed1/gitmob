@@ -138,7 +138,7 @@ export interface DesktopLaunch {
 export async function launchDesktopSession(
   launch: DesktopLaunch
 ): Promise<void> {
-  if (!isBrowserChoice(launch.provider, launch.browser)) {
+  if (!(await isBrowserChoice(launch.provider, launch.browser))) {
     throw new Error(`${launch.provider} takes no browser`);
   }
   await run('rv', ['open', launch.projectId, '--focus-ide'], {
@@ -465,8 +465,14 @@ export async function isProvider(value: unknown): Promise<boolean> {
   return catalog.providers.some((provider) => provider.id === value);
 }
 
-export function isBrowserChoice(provider: string, value: unknown): boolean {
-  return value === false || (value === true && takesBrowser(provider));
+export async function isBrowserChoice(
+  provider: string,
+  value: unknown
+): Promise<boolean> {
+  return (
+    value === false ||
+    (value === true && takesBrowser(await getModelCatalog(), provider))
+  );
 }
 
 export async function isCustomModel(

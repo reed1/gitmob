@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ModelCatalog } from './desktop-models';
 import { useCachedState } from './use-cached-state';
 
-const MODEL_CATALOG_KEY = 'gitmob:model-catalog';
+const MODEL_CATALOG_KEY = 'gitmob:model-catalog:2';
 
 // The front page and an open session box can both find the store empty on a first visit.
 let inFlight: Promise<ModelCatalog> | undefined;

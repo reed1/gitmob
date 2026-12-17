@@ -131,7 +131,8 @@ export function PendingHandoffs({
   const [launching, setLaunching] = useState(false);
 
   const open = handoffs.find((handoff) => handoff.id === openId) ?? null;
-  const offersBrowser = !!sessionModel && takesBrowser(sessionModel.provider);
+  const offersBrowser =
+    !!sessionModel && !!catalog && takesBrowser(catalog, sessionModel.provider);
 
   const fetchHandoffs = useCallback(async () => {
     const res = await fetch('/api/handoffs');

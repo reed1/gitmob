@@ -62,7 +62,8 @@ export function NewSessionModal({
   const uploads = useImageUploads();
 
   const missingBranch = inWorktree && branch.trim() === '';
-  const offersBrowser = !!sessionModel && takesBrowser(sessionModel.provider);
+  const offersBrowser =
+    !!sessionModel && !!catalog && takesBrowser(catalog, sessionModel.provider);
 
   const suggestBranch = async () => {
     setSuggesting(true);

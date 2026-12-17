@@ -8,15 +8,15 @@ export interface ModelCatalog {
   providers: {
     id: string;
     label: string;
+    /** Whether `claudex kitty` can give the provider's sessions a browser. */
+    browser: boolean;
     models: { id: string; label: string }[];
   }[];
   efforts: string[];
 }
 
-/**
- * Whether `claudex kitty` can give the provider's sessions a browser. Codex takes no MCP servers,
- * so claudex refuses it any browser but none.
- */
-export function takesBrowser(provider: string): boolean {
-  return provider === 'claude';
+export function takesBrowser(catalog: ModelCatalog, provider: string): boolean {
+  return catalog.providers.some(
+    (entry) => entry.id === provider && entry.browser
+  );
 }
