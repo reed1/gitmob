@@ -6,15 +6,17 @@ import type { RecallMessage } from './RecallSearch';
 import { TranscriptMarkdown } from './TranscriptMarkdown';
 
 /**
- * Without `foldAt` the message is shown whole. On a phone it is a full-width row, the list's
+ * Without `foldAt` the message is shown whole. `localImage` is TranscriptMarkdown's. On a phone it is a full-width row, the list's
  * lines between rows standing in for card borders.
  */
 export function TranscriptMessage({
   message,
   foldAt,
+  localImage,
 }: {
   message: RecallMessage;
   foldAt?: number;
+  localImage: (src: string) => string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const foldable = foldAt !== undefined && message.content.length > foldAt;
@@ -45,7 +47,7 @@ export function TranscriptMessage({
         {fromUser ? (
           <div className="whitespace-pre-wrap">{text}</div>
         ) : (
-          <TranscriptMarkdown content={text} />
+          <TranscriptMarkdown content={text} localImage={localImage} />
         )}
       </div>
       {foldable && (

@@ -6,6 +6,7 @@ import { relativeTime } from '@/lib/relative-time';
 import type { RecallMessage } from './RecallSearch';
 import { TranscriptMessage } from './TranscriptMessage';
 import { projectApiPath } from '@/lib/project-paths';
+import { sessionImageUrl } from './TranscriptImage';
 
 interface RecallSession {
   sessionId: string;
@@ -131,7 +132,12 @@ export function RecallTranscript({
         )}
 
         {session?.messages.map((message, index) => (
-          <TranscriptMessage key={index} message={message} foldAt={FOLD_AT} />
+          <TranscriptMessage
+            key={index}
+            message={message}
+            foldAt={FOLD_AT}
+            localImage={(src) => sessionImageUrl(projectId, sessionId, src)}
+          />
         ))}
       </div>
     </div>

@@ -1,5 +1,6 @@
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { TranscriptImage } from './TranscriptImage';
 
 type MdNode = {
   type: string;
@@ -115,12 +116,41 @@ const components: Components = {
   ),
 };
 
-export function TranscriptMarkdown({ content }: { content: string }) {
+/** An image on the web or inline is the browser's to fetch; any other names a file here. */
+const FETCHED_BY_BROWSER = /^(https?:|data:)/;
+
+/**
+ * Without `localImage` an image is left to the browser, which reaches only what is on the web.
+ * With it, an image naming a file on this machine is fetched through the URL it gives.
+ */
+export function TranscriptMarkdown({
+  content,
+  localImage,
+}: {
+  content: string;
+  localImage?: (src: string) => string;
+}) {
+  const withImages: Components = {
+    ...components,
+    img: ({ src, alt }) => {
+      if (typeof src !== 'string' || !src) return null;
+      return (
+        <TranscriptImage
+          src={
+            localImage && !FETCHED_BY_BROWSER.test(src) ? localImage(src) : src
+          }
+          alt={alt ?? ''}
+          written={src}
+        />
+      );
+    },
+  };
+
   return (
     <div className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
       <Markdown
         remarkPlugins={[remarkGfm, remarkWrittenListNumbers]}
-        components={components}
+        components={withImages}
       >
         {content}
       </Markdown>

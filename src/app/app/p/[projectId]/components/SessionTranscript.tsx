@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { RecallMessage } from './RecallSearch';
 import { TranscriptMessage } from './TranscriptMessage';
+import { sessionImageUrl } from './TranscriptImage';
 import type { SessionContext, WindowView } from './ClaudeView';
 import { ContextUsage } from './ContextUsage';
 import { SendTextModal } from './DesktopSendModals';
@@ -235,9 +236,14 @@ export function SessionTranscript({
           </div>
         )}
 
-        {messages?.map((message, index) => (
-          <TranscriptMessage key={index} message={message} />
-        ))}
+        {sessionId &&
+          messages?.map((message, index) => (
+            <TranscriptMessage
+              key={index}
+              message={message}
+              localImage={(src) => sessionImageUrl(projectId, sessionId, src)}
+            />
+          ))}
 
         {messages && (
           <div className="px-3 py-2 sm:p-0 text-xs text-center tabular-nums">
