@@ -11,6 +11,7 @@ import { PostcardStamp } from '@/app/app/PostcardStamp';
 import {
   KebabMenu,
   KebabMenuItem,
+  KebabMenuMore,
   KebabMenuSeparator,
   KebabMenuToggle,
 } from '@/app/app/KebabMenu';
@@ -220,29 +221,35 @@ export function DesktopScreenView({
           </button>
         )}
         <KebabMenu label="Window actions">
+          <KebabMenuMore>
+            {onOpenView && (
+              <>
+                <KebabMenuItem
+                  onSelect={() => onOpenView('agenda')}
+                  disabled={!hasAgenda}
+                >
+                  Agenda
+                </KebabMenuItem>
+                <KebabMenuItem onSelect={() => onOpenView('plan')}>
+                  Plan
+                </KebabMenuItem>
+              </>
+            )}
+            <KebabMenuToggle label="Wrap" checked={wrap} onChange={setWrap} />
+            <KebabMenuToggle
+              label="Pause"
+              checked={paused}
+              onChange={setPaused}
+            />
+          </KebabMenuMore>
           {onOpenView && (
             <>
               <KebabMenuItem onSelect={() => onOpenView('transcript')}>
                 Transcript
               </KebabMenuItem>
-              <KebabMenuItem
-                onSelect={() => onOpenView('agenda')}
-                disabled={!hasAgenda}
-              >
-                Agenda
-              </KebabMenuItem>
-              <KebabMenuItem onSelect={() => onOpenView('plan')}>
-                Plan
-              </KebabMenuItem>
               <KebabMenuSeparator />
             </>
           )}
-          <KebabMenuToggle label="Wrap" checked={wrap} onChange={setWrap} />
-          <KebabMenuToggle
-            label="Pause"
-            checked={paused}
-            onChange={setPaused}
-          />
           <KebabMenuItem
             onSelect={() => setTextOpen(true)}
             ariaLabel="Send text"

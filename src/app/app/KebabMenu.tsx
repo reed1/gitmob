@@ -141,6 +141,38 @@ export function KebabMenuToggle({
   );
 }
 
+/** A row that unfolds the rarely used actions beneath it, keeping the menu open. */
+export function KebabMenuMore({ children }: { children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
+        className="flex w-full items-center justify-between gap-2 px-4 py-2 text-sm text-left text-foreground/60 hover:bg-foreground/10 whitespace-nowrap"
+      >
+        {expanded ? 'Less' : 'More'}
+        <svg
+          className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M19 9l-7 7-7-7"
+          />
+        </svg>
+      </button>
+      {expanded && children}
+      <KebabMenuSeparator />
+    </>
+  );
+}
+
 export function KebabMenuSeparator() {
   return <div className="my-1 border-t border-foreground/10" />;
 }
