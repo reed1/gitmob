@@ -55,6 +55,19 @@ export function Lightbox({
     let pinched = false;
     let lastTap = 0;
     let easing = 0;
+    let resting = 0;
+
+    // A layer that will change keeps the bitmap it was first drawn at, so zooming in stretches
+    // that bitmap. Holding the layer only while the image moves lets it redraw sharp at rest.
+    function hold() {
+      clearTimeout(resting);
+      image.style.willChange = 'transform';
+    }
+
+    function release() {
+      clearTimeout(resting);
+      resting = window.setTimeout(() => (image.style.willChange = ''), 250);
+    }
 
     function apply() {
       image.style.transform = `translate(${tx + dragX}px,${ty + dragY}px) scale(${scale})`;
@@ -128,7 +141,9 @@ export function Lightbox({
 
     function onWheel(event: WheelEvent) {
       event.preventDefault();
+      hold();
       zoomAt(Math.exp(-event.deltaY * 0.002), event.clientX, event.clientY);
+      release();
     }
 
     function onPointerDown(event: PointerEvent) {
@@ -139,6 +154,7 @@ export function Lightbox({
         travel = 0;
         pinched = false;
       }
+      hold();
       dialog.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       pinch = null;
@@ -183,6 +199,7 @@ export function Lightbox({
       pointers.delete(event.pointerId);
       if (pointers.size < 2) pinch = null;
       if (pointers.size > 0) return;
+      release();
 
       if (Math.abs(dragY) > DISMISS_PX) {
         close();
@@ -232,6 +249,7 @@ export function Lightbox({
 
     return () => {
       clearTimeout(easing);
+      clearTimeout(resting);
       dialog.removeEventListener('wheel', onWheel);
       dialog.removeEventListener('pointerdown', onPointerDown);
       dialog.removeEventListener('pointermove', onPointerMove);
@@ -258,7 +276,7 @@ export function Lightbox({
         src={src}
         alt={alt}
         draggable={false}
-        className="max-w-[94vw] max-h-[88dvh] origin-top-left will-change-transform bg-[repeating-conic-gradient(#8883_0_25%,transparent_0_50%)] bg-[length:16px_16px]"
+        className="max-w-[94vw] max-h-[88dvh] origin-top-left bg-[repeating-conic-gradient(#8883_0_25%,transparent_0_50%)] bg-[length:16px_16px]"
       />
       {caption && (
         <p className="absolute inset-x-0 bottom-4 px-5 text-center text-sm text-white/75 line-clamp-3 [text-shadow:0_1px_3px_rgb(0_0_0/0.8)]">
