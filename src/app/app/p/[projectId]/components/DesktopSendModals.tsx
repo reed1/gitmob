@@ -5,13 +5,19 @@ import { saveTextHistory } from '@/lib/text-history';
 import { useRef, useState } from 'react';
 import { addToast, apiFetch } from '@/lib/api';
 import {
-  NAVIGATION_KEY_ROWS,
   COMMAND_KEYS,
-  type SpecialKey,
+  comboKeys,
+  comboLabel,
+  MODIFIERS,
+  NAMED_KEY_ROWS,
+  NAVIGATION_KEY_ROWS,
+  type ComboKey,
+  type KeyButton,
+  type Modifier,
 } from '@/lib/desktop-keys';
 import { Modal } from '@/app/app/Modal';
 import { SpeakButton } from '@/app/app/SpeakButton';
-import { KebabMenu } from '@/app/app/KebabMenu';
+import { KebabMenu, KebabMenuItem } from '@/app/app/KebabMenu';
 import {
   ImageUploadMenuItem,
   ImageUploads,
@@ -116,6 +122,17 @@ export function SendTextModal({
   );
 }
 
+type PressKeys = (keys: readonly string[]) => Promise<void>;
+
+const KEY_CLASS =
+  'px-2 py-2 text-xs font-mono rounded-lg border border-foreground/15';
+const TAP_KEY_CLASS = `${KEY_CLASS} bg-foreground/10 active:bg-foreground/20`;
+
+const toggleKeyClass = (on: boolean) =>
+  on ? `${KEY_CLASS} bg-foreground text-background` : TAP_KEY_CLASS;
+
+const CLOSE_CLASS = 'px-3 py-1.5 text-sm rounded-lg hover:bg-foreground/10';
+
 export function SendKeysModal({
   projectId,
   windowId,
@@ -127,31 +144,62 @@ export function SendKeysModal({
   title: string;
   onClose: () => void;
 }) {
+  const [custom, setCustom] = useState(false);
+
   // The modal stays open on a key press: answering a dialog is usually Down, Down, Enter.
   // Only failures are worth a toast; apiFetch raises those on its own.
-  const pressKey = async (key: SpecialKey) => {
+  const pressKeys: PressKeys = async (keys) => {
     await apiFetch(`${projectApiPath(projectId)}/desktop/keys`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ windowId, key }),
+      body: JSON.stringify({ windowId, keys }),
     });
   };
 
-  const keyButton = (key: SpecialKey, label: string) => (
+  return (
+    <Modal
+      heading={custom ? 'Send custom keys' : 'Send keys'}
+      subtitle={title}
+      onClose={onClose}
+      menu={
+        <KebabMenu label="Key options">
+          <KebabMenuItem onSelect={() => setCustom(!custom)}>
+            {custom ? 'Common keys' : 'Custom keys'}
+          </KebabMenuItem>
+        </KebabMenu>
+      }
+    >
+      {custom ? (
+        <CustomKeys pressKeys={pressKeys} onClose={onClose} />
+      ) : (
+        <CommonKeys pressKeys={pressKeys} onClose={onClose} />
+      )}
+    </Modal>
+  );
+}
+
+function CommonKeys({
+  pressKeys,
+  onClose,
+}: {
+  pressKeys: PressKeys;
+  onClose: () => void;
+}) {
+  const keyButton = ({ label, keys }: KeyButton) => (
     <button
-      key={key}
-      onClick={() => pressKey(key)}
-      className="px-2 py-2 text-xs font-mono rounded-lg bg-foreground/10 border border-foreground/15 active:bg-foreground/20"
+      key={label}
+      onClick={() => pressKeys(keys)}
+      className={TAP_KEY_CLASS}
     >
       {label}
     </button>
   );
 
   return (
-    <Modal heading="Send keys" subtitle={title} onClose={onClose}>
+    <>
       <div className="px-4 py-3 space-y-3">
         <div className="grid grid-cols-3 gap-2">
-          {COMMAND_KEYS.map(({ key, label }) => keyButton(key, label))}
+          {COMMAND_KEYS.map(keyButton)}
         </div>
         <div className="space-y-2">
           {NAVIGATION_KEY_ROWS.map((row, i) => (
@@ -159,19 +207,126 @@ export function SendKeysModal({
               key={i}
               className={`grid gap-2 ${row.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}
             >
-              {row.map(({ key, label }) => keyButton(key, label))}
+              {row.map(keyButton)}
             </div>
           ))}
         </div>
       </div>
       <div className="px-4 py-3 border-t border-foreground/10 flex justify-end">
-        <button
-          onClick={onClose}
-          className="px-3 py-1.5 text-sm rounded-lg hover:bg-foreground/10"
-        >
+        <button onClick={onClose} className={CLOSE_CLASS}>
           Close
         </button>
       </div>
-    </Modal>
+    </>
+  );
+}
+
+/**
+ * A combo is put together first and pressed by Send, which names it in full, so a modifier left
+ * on shows before it reaches the session. It stays put afterwards, to be sent again.
+ */
+function CustomKeys({
+  pressKeys,
+  onClose,
+}: {
+  pressKeys: PressKeys;
+  onClose: () => void;
+}) {
+  const [modifiers, setModifiers] = useState<readonly Modifier[]>([]);
+  const [key, setKey] = useState<ComboKey | null>(null);
+  const character = key?.kind === 'character' ? key.key : '';
+  const combo = key && { modifiers, key };
+
+  const toggleModifier = (modifier: Modifier) =>
+    setModifiers((held) =>
+      held.includes(modifier)
+        ? held.filter((other) => other !== modifier)
+        : [...held, modifier]
+    );
+
+  // The box holds one character, so what was typed is whatever the last one does not account
+  // for, wherever the caret was. A capital is Shift and its letter, as on a keyboard.
+  const typeCharacter = (value: string) => {
+    const typed = [...value.replace(character, '').trim()].at(-1);
+    if (!typed) {
+      setKey(null);
+      return;
+    }
+    const lower = typed.toLowerCase();
+    if (lower !== typed) {
+      setModifiers((held) =>
+        held.includes('shift') ? held : [...held, 'shift']
+      );
+    }
+    setKey({ kind: 'character', key: lower });
+  };
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (combo) pressKeys([comboKeys(combo)]);
+      }}
+    >
+      <div className="px-4 py-3 space-y-3">
+        <div className="grid grid-cols-3 gap-2">
+          {MODIFIERS.map(({ modifier, label }) => (
+            <button
+              key={modifier}
+              type="button"
+              aria-pressed={modifiers.includes(modifier)}
+              onClick={() => toggleModifier(modifier)}
+              className={toggleKeyClass(modifiers.includes(modifier))}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <input
+          value={character}
+          onChange={(e) => typeCharacter(e.target.value)}
+          aria-label="Character"
+          placeholder="Type a character, or pick a key"
+          autoCapitalize="off"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="send"
+          className="w-full text-sm text-center font-mono border border-foreground/20 rounded-lg px-3 py-2 bg-background"
+        />
+        <div className="space-y-2">
+          {NAMED_KEY_ROWS.map((row, i) => (
+            <div
+              key={i}
+              className={`grid gap-2 ${row.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}
+            >
+              {row.map((named) => (
+                <button
+                  key={named.key}
+                  type="button"
+                  aria-pressed={key?.key === named.key}
+                  onClick={() => setKey({ kind: 'named', ...named })}
+                  className={toggleKeyClass(key?.key === named.key)}
+                >
+                  {named.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="px-4 py-3 border-t border-foreground/10 flex justify-end gap-2">
+        <button type="button" onClick={onClose} className={CLOSE_CLASS}>
+          Close
+        </button>
+        <button
+          type="submit"
+          disabled={!combo}
+          className="px-3 py-1.5 text-sm rounded-lg bg-foreground text-background hover:opacity-90 disabled:opacity-40"
+        >
+          {combo ? `Send ${comboLabel(combo)}` : 'Send'}
+        </button>
+      </div>
+    </form>
   );
 }

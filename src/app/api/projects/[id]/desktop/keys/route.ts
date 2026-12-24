@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { errorResponse } from '@/lib/error-response';
 import { getProject } from '@/lib/projects';
-import { pressSessionKey } from '@/lib/desktop';
-import { isSpecialKey } from '@/lib/desktop-keys';
+import { pressSessionKeys } from '@/lib/desktop';
 
 /**
  * A key press has a URL of its own so the duplicate guard can let it through by path. Send Keys
@@ -22,20 +21,21 @@ export async function POST(
     return NextResponse.json({ error: 'Project not found' }, { status: 404 });
   }
 
-  const { windowId, key } = await request.json();
+  const { windowId, keys } = await request.json();
 
   if (typeof windowId !== 'string' || !windowId) {
     return NextResponse.json({ error: 'Missing window' }, { status: 400 });
   }
-  if (!isSpecialKey(key)) {
-    return NextResponse.json(
-      { error: `Unexpected key: ${key}` },
-      { status: 400 }
-    );
+  if (
+    !Array.isArray(keys) ||
+    !keys.length ||
+    !keys.every((key) => typeof key === 'string' && key)
+  ) {
+    return NextResponse.json({ error: 'Missing keys' }, { status: 400 });
   }
 
   try {
-    await pressSessionKey(windowId, key);
+    await pressSessionKeys(windowId, keys);
     return NextResponse.json({ success: true });
   } catch (err) {
     return errorResponse(request, err, 'claudex desktop failed');

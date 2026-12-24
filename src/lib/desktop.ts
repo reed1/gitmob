@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { readFile, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import type { CommonCommand, SpecialKey } from './desktop-keys';
+import type { CommonCommand } from './desktop-keys';
 import type { CustomModel, ModelCatalog } from './desktop-models';
 import { takesBrowser } from './desktop-models';
 import type { PendingQuestion, Question, Reply } from './claude-questions';
@@ -446,11 +446,12 @@ export async function typeIntoSession(
   ]);
 }
 
-export async function pressSessionKey(
+/** Presses each combo in turn, `ctrl+alt+p` or `esc`; claudex refuses one it cannot read. */
+export async function pressSessionKeys(
   windowId: string,
-  key: SpecialKey
+  keys: string[]
 ): Promise<void> {
-  await claudexDesktop(['keys', windowId, key]);
+  await claudexDesktop(['keys', windowId, '--', ...keys]);
 }
 
 /**
@@ -458,9 +459,9 @@ export async function pressSessionKey(
  * submits. The pause between them lets the TUI redraw, which it needs to accept the Enter.
  */
 export async function acceptSuggestedPrompt(windowId: string): Promise<void> {
-  await pressSessionKey(windowId, 'right');
+  await pressSessionKeys(windowId, ['right']);
   await new Promise((resolve) => setTimeout(resolve, 200));
-  await pressSessionKey(windowId, 'enter');
+  await pressSessionKeys(windowId, ['enter']);
 }
 
 /** The providers, models and efforts a session can open on. */
