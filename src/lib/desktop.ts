@@ -7,7 +7,6 @@ import type { CommonCommand, SpecialKey } from './desktop-keys';
 import type { CustomModel, ModelCatalog } from './desktop-models';
 import { takesBrowser } from './desktop-models';
 import type { PendingQuestion, Question, Reply } from './claude-questions';
-import type { SessionPostcards } from './postcards';
 import { getProjectsWithWorktrees, projectHolding } from './projects';
 import type { PendingEdit } from './remote-edits';
 
@@ -319,21 +318,19 @@ function toPendingEdit(row: ClaudexEditRow): PendingEdit {
 
 /**
  * The screen, the question its session is blocked on while the user is away, its input box
- * when `claudex edit-remote` has handed that here, how many postcards its session has sent,
- * and — when the screen shows an image — how many images the session has.
+ * when `claudex edit-remote` has handed that here, and — when the screen shows an image — how
+ * many images the session has.
  */
 export async function getSessionScreen(windowId: string): Promise<{
   content: string;
   question: PendingQuestion | null;
   edit: PendingEdit | null;
-  postcards: SessionPostcards;
   images: number;
 }> {
   const result: {
     content: string;
     question: ClaudexQuestionRow | null;
     edit: ClaudexEditRow | null;
-    postcards: SessionPostcards;
     images: number;
   } = JSON.parse(await claudexDesktop(['screen', windowId, '--json']));
   return {
@@ -342,7 +339,6 @@ export async function getSessionScreen(windowId: string): Promise<{
       ? (await toPendingQuestions([result.question]))[0]
       : null,
     edit: result.edit && toPendingEdit(result.edit),
-    postcards: result.postcards,
     images: result.images,
   };
 }
