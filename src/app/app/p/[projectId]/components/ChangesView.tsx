@@ -224,86 +224,96 @@ export function ChangesView({
   ).length;
 
   const content = hasChanges ? (
-    <div className="divide-y divide-foreground/10">
-      {status.staged.length > 0 && (
-        <section>
-          <h3 className="px-4 py-2 text-sm font-medium text-green-400 bg-green-400/10">
-            Staged ({status.staged.length})
-            {partiallyStagedCount > 0 && (
-              <span className="text-yellow-400">
-                {' '}
-                &middot; {partiallyStagedCount} partially staged
+    <div className="overflow-x-auto scrollbar-hide">
+      <div className="w-max min-w-full divide-y divide-foreground/10">
+        {status.staged.length > 0 && (
+          <section>
+            <h3 className="px-4 py-2 text-sm font-medium text-green-400 bg-green-400/10">
+              <span className="sticky left-4 inline-block">
+                Staged ({status.staged.length})
+                {partiallyStagedCount > 0 && (
+                  <span className="text-yellow-400">
+                    {' '}
+                    &middot; {partiallyStagedCount} partially staged
+                  </span>
+                )}
               </span>
-            )}
-          </h3>
-          {status.staged.map((file) => (
-            <button
-              key={file.path}
-              onClick={() => openFile(file.path, true, false)}
-              className="w-full px-4 py-3 text-left flex items-center gap-2 active:bg-foreground/5"
-            >
-              <span
-                className={`text-xs font-mono w-5 shrink-0 ${
-                  file.partiallyStaged ? 'text-yellow-400' : 'text-green-400'
-                }`}
-              >
-                {file.status}
-              </span>
-              <span
-                className={`truncate text-sm font-mono min-w-0 ${
-                  file.partiallyStaged ? 'text-yellow-400' : ''
-                }`}
-              >
-                {file.path}
-              </span>
-            </button>
-          ))}
-        </section>
-      )}
-
-      {status.unstaged.length > 0 && (
-        <section>
-          <h3 className="px-4 py-2 text-sm font-medium text-yellow-400 bg-yellow-400/10">
-            Modified ({status.unstaged.length})
-          </h3>
-          {status.unstaged.map((file) => (
-            <button
-              key={file.path}
-              onClick={() => openFile(file.path, false, false)}
-              className="w-full px-4 py-3 text-left flex items-center gap-2 active:bg-foreground/5"
-            >
-              <span className="text-xs font-mono w-5 shrink-0 text-yellow-400">
-                {file.status}
-              </span>
-              <span className="truncate text-sm font-mono min-w-0">
-                {file.path}
-              </span>
-            </button>
-          ))}
-        </section>
-      )}
-
-      {status.untracked.length > 0 && (
-        <section>
-          <div className="px-4 py-2 bg-foreground/5">
-            <h3 className="text-sm font-medium text-foreground/50">
-              Untracked ({status.untracked.length})
             </h3>
-          </div>
-          {status.untracked.map((file) => (
-            <button
-              key={file}
-              onClick={() => openFile(file, false, true)}
-              className="w-full px-4 py-3 text-left flex items-center gap-2 active:bg-foreground/5"
-            >
-              <span className="text-xs font-mono w-5 shrink-0 text-foreground/40">
-                ?
+            {status.staged.map((file) => (
+              <button
+                key={file.path}
+                onClick={() => openFile(file.path, true, false)}
+                className="w-full px-4 py-3 text-left flex items-center gap-2 active:bg-foreground/5"
+              >
+                <span
+                  className={`text-xs font-mono w-5 shrink-0 ${
+                    file.partiallyStaged ? 'text-yellow-400' : 'text-green-400'
+                  }`}
+                >
+                  {file.status}
+                </span>
+                <span
+                  className={`whitespace-nowrap text-sm font-mono ${
+                    file.partiallyStaged ? 'text-yellow-400' : ''
+                  }`}
+                >
+                  {file.path}
+                </span>
+              </button>
+            ))}
+          </section>
+        )}
+
+        {status.unstaged.length > 0 && (
+          <section>
+            <h3 className="px-4 py-2 text-sm font-medium text-yellow-400 bg-yellow-400/10">
+              <span className="sticky left-4 inline-block">
+                Modified ({status.unstaged.length})
               </span>
-              <span className="truncate text-sm font-mono min-w-0">{file}</span>
-            </button>
-          ))}
-        </section>
-      )}
+            </h3>
+            {status.unstaged.map((file) => (
+              <button
+                key={file.path}
+                onClick={() => openFile(file.path, false, false)}
+                className="w-full px-4 py-3 text-left flex items-center gap-2 active:bg-foreground/5"
+              >
+                <span className="text-xs font-mono w-5 shrink-0 text-yellow-400">
+                  {file.status}
+                </span>
+                <span className="whitespace-nowrap text-sm font-mono">
+                  {file.path}
+                </span>
+              </button>
+            ))}
+          </section>
+        )}
+
+        {status.untracked.length > 0 && (
+          <section>
+            <div className="px-4 py-2 bg-foreground/5">
+              <h3 className="text-sm font-medium text-foreground/50">
+                <span className="sticky left-4 inline-block">
+                  Untracked ({status.untracked.length})
+                </span>
+              </h3>
+            </div>
+            {status.untracked.map((file) => (
+              <button
+                key={file}
+                onClick={() => openFile(file, false, true)}
+                className="w-full px-4 py-3 text-left flex items-center gap-2 active:bg-foreground/5"
+              >
+                <span className="text-xs font-mono w-5 shrink-0 text-foreground/40">
+                  ?
+                </span>
+                <span className="whitespace-nowrap text-sm font-mono">
+                  {file}
+                </span>
+              </button>
+            ))}
+          </section>
+        )}
+      </div>
     </div>
   ) : (
     <div className="p-8 text-center text-foreground/50">
