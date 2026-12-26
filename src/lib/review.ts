@@ -15,7 +15,7 @@ export type ReviewScope =
   | 'unstaged'
   | 'untracked';
 
-/** One side of a dirty tree, read instead of all of it. */
+/** One side of a dirty tree, read whatever is staged. */
 export type ReviewSide = 'staged' | 'unstaged' | 'untracked';
 
 export interface ReviewRequest {
@@ -46,6 +46,8 @@ interface Change {
   status: string;
   path: string;
   from?: string;
+  /** Percent of a rename's or copy's content that matches what it came from. */
+  similarity?: number;
 }
 
 /** One change per path: git lists an unmerged one twice, as U and again as M. */
@@ -56,7 +58,12 @@ function parseNameStatus(output: string): Change[] {
   while (i < tokens.length && tokens[i] !== '') {
     const status = tokens[i][0];
     if (status === 'R' || status === 'C') {
-      changes.push({ status, from: tokens[i + 1], path: tokens[i + 2] });
+      changes.push({
+        status,
+        from: tokens[i + 1],
+        path: tokens[i + 2],
+        similarity: Number(tokens[i].slice(1)),
+      });
       i += 3;
     } else {
       changes.push({ status, path: tokens[i + 1] });
@@ -136,13 +143,17 @@ interface Source {
   readAdded: (path: string) => Promise<string>;
 }
 
-async function stagedSource(git: SimpleGit): Promise<Source> {
+async function stagedChanges(git: SimpleGit): Promise<Change[]> {
+  return parseNameStatus(
+    await git.raw([...STAGED_DIFF, '--name-status', '-z'])
+  );
+}
+
+function stagedSource(git: SimpleGit, staged: Change[]): Source {
   return {
     scope: 'staged',
     diffArgs: STAGED_DIFF,
-    tracked: parseNameStatus(
-      await git.raw([...STAGED_DIFF, '--name-status', '-z'])
-    ),
+    tracked: staged,
     untracked: [],
     readAdded: (path) => git.show([`:${path}`]),
   };
@@ -193,13 +204,40 @@ async function allChanges(git: SimpleGit, cwd: string): Promise<Source> {
   };
 }
 
+/** False for a file only removed (git rm) or moved unedited (git mv). */
+function changesContent({ status, similarity }: Change): boolean {
+  if (status === 'A' || status === 'C' || status === 'M' || status === 'T') {
+    return true;
+  } else if (status === 'R') {
+    return similarity !== 100;
+  } else if (status === 'D') {
+    return false;
+  } else if (status === 'U') {
+    // An unmerged file sits in the index without being staged.
+    return false;
+  } else {
+    throw new Error(`Unexpected staged status: ${status}`);
+  }
+}
+
+/**
+ * What is staged when any of it changes file contents, otherwise every change since HEAD. The
+ * Changes panel of my lazygit fork chooses the same way (HasStagedContentChanges).
+ */
+async function stagedOrAll(git: SimpleGit, cwd: string): Promise<Source> {
+  const staged = await stagedChanges(git);
+  if (staged.some(changesContent)) return stagedSource(git, staged);
+  return allChanges(git, cwd);
+}
+
 async function dirtyTree(
   git: SimpleGit,
   cwd: string,
   side: ReviewSide | null
 ): Promise<Source> {
-  if (side === null) return allChanges(git, cwd);
-  else if (side === 'staged') return stagedSource(git);
+  if (side === null) return stagedOrAll(git, cwd);
+  else if (side === 'staged')
+    return stagedSource(git, await stagedChanges(git));
   else if (side === 'unstaged' || side === 'untracked') {
     return worktreeSource(git, cwd, side);
   } else throw new Error(`Unexpected review side: ${side}`);
@@ -253,9 +291,9 @@ async function renderTracked(
 }
 
 /**
- * Every change on one page: a commit already made, or by default the whole dirty tree against
- * HEAD, staged or not, untracked files included. Changed lines are counted before any diff is
- * read, and past REVIEW_LINE_LIMIT the answer is only that — unless `force`.
+ * Every change on one page: a commit already made, or by default the dirty tree as `stagedOrAll`
+ * picks it. Changed lines are counted before any diff is read, and past REVIEW_LINE_LIMIT the
+ * answer is only that — unless `force`.
  */
 export async function getReview(
   cwd: string,
