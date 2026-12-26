@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { apiFetch } from '@/lib/api';
 import { projectApiPath } from '@/lib/project-paths';
 
@@ -38,8 +39,11 @@ export function SudoView({ projectId }: { projectId: string }) {
     null
   );
 
+  const leaveProject = useLeaveProject();
+
   const fetchTargets = useCallback(async () => {
     const res = await fetch(`${projectApiPath(projectId)}/sudo`);
+    if (res.status === 404) return leaveProject();
     const data = await res.json();
     if (res.ok) {
       setTargets(data.targets);
@@ -47,7 +51,7 @@ export function SudoView({ projectId }: { projectId: string }) {
     } else {
       setError(data.error || 'Could not read sudo state');
     }
-  }, [projectId]);
+  }, [projectId, leaveProject]);
 
   useEffect(() => {
     fetchTargets();

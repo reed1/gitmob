@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { KebabMenu, KebabMenuItem } from '@/app/app/KebabMenu';
 import { useLoad } from '@/lib/use-load';
 import { relativeTime } from '@/lib/relative-time';
@@ -121,13 +122,16 @@ export function RecentCommits({ projectId }: { projectId: string }) {
     commits: CommitEntry[];
   } | null>(null);
 
+  const leaveProject = useLeaveProject();
+
   const load = useCallback(async () => {
     const res = await fetch(
       `${projectApiPath(projectId)}/git?action=commits&count=${count}`
     );
+    if (res.status === 404) return leaveProject();
     const data = await res.json();
     setLoaded({ count, commits: data.commits ?? [] });
-  }, [projectId, count]);
+  }, [projectId, count, leaveProject]);
 
   useLoad(load);
 

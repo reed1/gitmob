@@ -50,6 +50,13 @@ and across projects, from the front page:
 - A route that catches an error answers through `errorResponse` (`src/lib/error-response.ts`):
   the client gets the message to show, the journal gets the request and the stack. Errors a route
   leaves uncaught are printed by Next, and `src/instrumentation.ts` adds the request they came from.
+- A worktree is a project only while it is open on the desktop, so any request about one can come
+  back 404. A request whose 404 can mean only that calls `useLeaveProject`
+  (`src/app/app/p/[projectId]/LeaveProject.tsx`), which goes to the front page and says why in a
+  toast.
+- Check `res.ok` before storing a reply as data: an error body rendered as data throws. Anything a
+  page does throw while rendering lands on `CrashScreen` (`src/components/CrashScreen.tsx`), which
+  shows the message and reports it to the journal.
 - A project id is plain text everywhere — worktree ids hold `::` — and is encoded only where a
   URL is built, through `src/lib/project-paths.ts`. The `[projectId]` pages decode the route
   param on read.

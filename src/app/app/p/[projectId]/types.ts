@@ -6,6 +6,8 @@ export interface Project {
   repo?: string;
   /** Configured, but not on disk: nobody has cloned it here yet. */
   missing: boolean;
+  /** `HEAD` when detached, null without a checkout. */
+  branch: string | null;
   /** Open on the desktop right now: its IDE and terminals are up. */
   openOnDesktop: boolean;
   /** Rewinds `gg hold` recorded while holding autopush and auto-pull; null when not held. */

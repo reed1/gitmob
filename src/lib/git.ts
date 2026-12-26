@@ -129,12 +129,6 @@ export async function push(cwd: string): Promise<string> {
   return `Pushed ${result.pushed.length} ref(s)`;
 }
 
-export async function getBranch(cwd: string): Promise<string> {
-  const git = getGit(cwd);
-  const status = await git.status();
-  return status.current || 'HEAD';
-}
-
 export async function getLog(cwd: string, count: number = 10): Promise<string> {
   const git = getGit(cwd);
   const log = await git.log({ maxCount: count });

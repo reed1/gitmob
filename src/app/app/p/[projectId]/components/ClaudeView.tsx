@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { DesktopScreenView } from './DesktopScreenView';
 import { DesktopSessions } from './DesktopSessions';
 import { RecallSearch } from './RecallSearch';
@@ -61,8 +62,11 @@ export function ClaudeView({
   const [workspaces, setWorkspaces] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  const leaveProject = useLeaveProject();
+
   const fetchSessions = useCallback(async () => {
     const res = await fetch(`${projectApiPath(projectId)}/desktop`);
+    if (res.status === 404) return leaveProject();
     const data = await res.json();
     if (res.ok) {
       setSessions(data.sessions);
@@ -71,7 +75,7 @@ export function ClaudeView({
     } else {
       setError(data.error || 'Could not read the desktop');
     }
-  }, [projectId]);
+  }, [projectId, leaveProject]);
 
   // The list polls, but only while it is the thing on screen: a five-second refresh under a
   // search box is a keystroke lost every five seconds.

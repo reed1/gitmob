@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { SendKeysModal, SendTextModal } from './DesktopSendModals';
 import { addToast, apiFetch } from '@/lib/api';
 import { COMMON_COMMANDS, type CommonCommand } from '@/lib/desktop-keys';
@@ -70,11 +71,14 @@ export function DesktopScreenView({
   const preRef = useRef<HTMLPreElement>(null);
   const scrolledToBottom = useRef(false);
 
+  const leaveProject = useLeaveProject();
+
   const fetchScreen = useCallback(
     async (signal: AbortSignal) => {
       const res = await fetch(
         `${projectApiPath(projectId)}/desktop?window=${encodeURIComponent(windowId)}`
       );
+      if (res.status === 404) return leaveProject();
       const data = await res.json();
       if (signal.aborted) return;
       if (res.ok) {
@@ -92,7 +96,7 @@ export function DesktopScreenView({
       }
       setLoading(false);
     },
-    [projectId, windowId]
+    [projectId, windowId, leaveProject]
   );
 
   useEffect(() => {

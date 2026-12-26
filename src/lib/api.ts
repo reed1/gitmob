@@ -58,6 +58,12 @@ function mutationKey(url: string, method: string) {
   return `${method}:${url}`;
 }
 
+/** Why a request failed: what the route said, or the status when it died without a word. */
+export async function failureMessage(res: Response): Promise<string> {
+  const data = await res.json().catch(() => null);
+  return data?.error ?? `Request failed (${res.status})`;
+}
+
 export class DuplicateRequestError extends Error {
   constructor() {
     super('Request already in progress');

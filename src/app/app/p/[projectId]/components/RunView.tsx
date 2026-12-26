@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { RunLogView } from './RunLogView';
 import { usePoll } from '@/lib/use-load';
 import { projectApiPath, projectPagePath } from '@/lib/project-paths';
@@ -38,8 +39,11 @@ export function RunView({
   const searchParams = useSearchParams();
   const logRun = searchParams.get('logs');
 
+  const leaveProject = useLeaveProject();
+
   const fetchStatus = useCallback(async () => {
     const res = await fetch(`${projectApiPath(projectId)}/run?action=status`);
+    if (res.status === 404) return leaveProject();
     const data = await res.json();
     if (res.ok) {
       setRuns(data.runs || []);
@@ -49,13 +53,13 @@ export function RunView({
       setError(data.error || 'Could not read run state');
     }
     setLoading(false);
-  }, [projectId]);
+  }, [projectId, leaveProject]);
 
   usePoll(fetchStatus, 5000);
 
   useEffect(() => {
     fetch(`${projectApiPath(projectId)}/upmon`)
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : []))
       .then((data) => setMonitors(data))
       .catch(() => {});
   }, [projectId]);

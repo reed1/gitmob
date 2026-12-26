@@ -11,6 +11,7 @@ import type {
   SkipReason,
 } from '@/lib/review';
 import { Modal } from '@/app/app/Modal';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { DiffLines } from '@/app/app/p/[projectId]/components/DiffLines';
 import { HighlightedCode } from '@/app/app/p/[projectId]/components/HighlightedCode';
 import { WrapToggle } from '@/app/app/p/[projectId]/components/WrapToggle';
@@ -168,6 +169,8 @@ export function ReviewScreen({
   // Past the line limit, the first answer is only that; Continue asks again with force.
   const [force, setForce] = useState(false);
 
+  const leaveProject = useLeaveProject();
+
   const load = useCallback(async () => {
     const query = new URLSearchParams();
     if (commit !== null) query.set('commit', commit);
@@ -176,12 +179,13 @@ export function ReviewScreen({
     if (full) query.set('full', '1');
     if (force) query.set('force', '1');
     const res = await apiFetch(`${projectApiPath(projectId)}/review?${query}`);
+    if (res.status === 404) return leaveProject();
     if (!res.ok) {
       setFailed(true);
       return;
     }
     setReview(await res.json());
-  }, [projectId, commit, side, path, full, force]);
+  }, [projectId, commit, side, path, full, force, leaveProject]);
 
   useLoad(load);
 

@@ -4,7 +4,6 @@ import { getProject } from '@/lib/projects';
 import {
   getStatus,
   getDiff,
-  getBranch,
   getLog,
   getRecentCommits,
   getDiffSummary,
@@ -32,51 +31,53 @@ export async function GET(
   const searchParams = request.nextUrl.searchParams;
   const action = searchParams.get('action') || 'status';
 
-  switch (action) {
-    case 'status':
-      return NextResponse.json(await getStatus(project.path));
-    case 'branch':
-      return NextResponse.json({ branch: await getBranch(project.path) });
-    case 'log': {
-      const count = parseInt(searchParams.get('count') || '10', 10);
-      return NextResponse.json({ log: await getLog(project.path, count) });
-    }
-    case 'commits': {
-      const count = parseInt(searchParams.get('count') || '5', 10);
-      return NextResponse.json({
-        commits: await getRecentCommits(project.path, count),
-      });
-    }
-    case 'diff-summary': {
-      const stagedDiff = await getDiff(project.path, true);
-      if (!stagedDiff.trim()) {
-        return NextResponse.json(
-          { warning: 'Nothing staged to generate a commit message from' },
-          { status: 400 }
-        );
+  try {
+    switch (action) {
+      case 'status':
+        return NextResponse.json(await getStatus(project.path));
+      case 'log': {
+        const count = parseInt(searchParams.get('count') || '10', 10);
+        return NextResponse.json({ log: await getLog(project.path, count) });
       }
-      return NextResponse.json({ summary: getDiffSummary(project.path) });
-    }
-    case 'shorten-message': {
-      const message = searchParams.get('message');
-      if (!message) {
-        return NextResponse.json(
-          { error: 'Message required' },
-          { status: 400 }
-        );
+      case 'commits': {
+        const count = parseInt(searchParams.get('count') || '5', 10);
+        return NextResponse.json({
+          commits: await getRecentCommits(project.path, count),
+        });
       }
-      const prompts = [
-        'Shorten this commit message to half of its length. Try to preserve the key information.',
-        'Shorten this commit message to 20 words at maximum.',
-        'Shorten this commit message to 10 words at maximum. Just show what this commit is doing in general in a very concise sentence.',
-      ];
-      const variants = await Promise.all(
-        prompts.map((prompt) => shortenCommitMessage(message, prompt))
-      );
-      return NextResponse.json({ variants });
+      case 'diff-summary': {
+        const stagedDiff = await getDiff(project.path, true);
+        if (!stagedDiff.trim()) {
+          return NextResponse.json(
+            { warning: 'Nothing staged to generate a commit message from' },
+            { status: 400 }
+          );
+        }
+        return NextResponse.json({ summary: getDiffSummary(project.path) });
+      }
+      case 'shorten-message': {
+        const message = searchParams.get('message');
+        if (!message) {
+          return NextResponse.json(
+            { error: 'Message required' },
+            { status: 400 }
+          );
+        }
+        const prompts = [
+          'Shorten this commit message to half of its length. Try to preserve the key information.',
+          'Shorten this commit message to 20 words at maximum.',
+          'Shorten this commit message to 10 words at maximum. Just show what this commit is doing in general in a very concise sentence.',
+        ];
+        const variants = await Promise.all(
+          prompts.map((prompt) => shortenCommitMessage(message, prompt))
+        );
+        return NextResponse.json({ variants });
+      }
+      default:
+        return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
     }
-    default:
-      return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+  } catch (err) {
+    return errorResponse(request, err, `git ${action} failed`);
   }
 }
 

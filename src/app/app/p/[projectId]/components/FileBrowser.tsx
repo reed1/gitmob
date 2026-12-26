@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
+import { apiFetch, failureMessage } from '@/lib/api';
 import { imageTypeFor } from '@/lib/image-types';
 import { ImagePreview } from '@/components/ImagePreview';
 import { HighlightedCode } from './HighlightedCode';
@@ -233,6 +234,8 @@ export function FileBrowser({
     { name: string; path: string; isDirectory: boolean }[]
   >([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const leaveProject = useLeaveProject();
 
   const urlFor = (dir: string, file?: string) => {
     const params = new URLSearchParams({ tab: 'files' });
@@ -247,11 +250,17 @@ export function FileBrowser({
       const res = await fetch(
         `${projectApiPath(projectId)}/files?path=${encodeURIComponent(path)}`
       );
-      setEntries(await res.json());
+      if (res.status === 404) return leaveProject();
+      if (res.ok) {
+        setEntries(await res.json());
+        setError(null);
+      } else {
+        setError(await failureMessage(res));
+      }
       setLoading(false);
     }
     load();
-  }, [projectId, path]);
+  }, [projectId, path, leaveProject]);
 
   // Each folder drilled into is its own history entry, so the phone's back gesture walks back up
   // the tree the same way the ".." row does.
@@ -314,6 +323,8 @@ export function FileBrowser({
 
       {loading ? (
         <div className="p-4 text-center text-foreground/50">Loading...</div>
+      ) : error ? (
+        <div className="p-4 text-center text-red-500">{error}</div>
       ) : (
         entries.map((entry) => (
           <button

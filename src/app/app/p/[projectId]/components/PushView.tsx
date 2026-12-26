@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { apiFetch } from '@/lib/api';
 import { useLoad, usePoll } from '@/lib/use-load';
 import {
@@ -58,8 +59,11 @@ export function PushView({ projectId }: { projectId: string }) {
   const logRef = useRef<HTMLPreElement>(null);
   const checkRequest = useRef(0);
 
+  const leaveProject = useLeaveProject();
+
   const load = useCallback(async () => {
     const res = await fetch(`${projectApiPath(projectId)}/push`);
+    if (res.status === 404) return leaveProject();
     const data = await res.json();
     if (!res.ok) {
       setError(data.error || 'Could not read the push config');
@@ -69,7 +73,7 @@ export function PushView({ projectId }: { projectId: string }) {
     setJob(data.job);
     setServers(data.config.defaultServers);
     setError(null);
-  }, [projectId]);
+  }, [projectId, leaveProject]);
 
   useLoad(load);
 

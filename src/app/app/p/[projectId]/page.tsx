@@ -3,6 +3,7 @@
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Project, GitStatus } from './types';
+import { useLeaveProject } from './LeaveProject';
 import { FileBrowser } from './components/FileBrowser';
 import { ChangesView } from './components/ChangesView';
 import {
@@ -23,6 +24,7 @@ import { ReviewScreen } from './components/ReviewScreen';
 import ProjectKebabMenu from '@/app/app/ProjectKebabMenu';
 import { HoldBadge } from '@/app/app/GgHold';
 import { WorktreeSyncNotice } from '@/app/app/WorktreeActions';
+import { failureMessage } from '@/lib/api';
 import { useLoad } from '@/lib/use-load';
 import { goHome } from '@/lib/app-depth';
 import { projectApiPath, projectPagePath } from '@/lib/project-paths';
@@ -67,9 +69,9 @@ export default function ProjectPage() {
   const fileParam = searchParams.get('file');
   const showingFile = tab === 'files' && fileParam !== null;
   const commitParam = searchParams.get('commit');
-  const [branch, setBranch] = useState<string>('');
   const [status, setStatus] = useState<GitStatus | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [loadFailure, setLoadFailure] = useState<Error | null>(null);
   const [wordWrap, setWordWrap] = useState(false);
   const [commitTitle, setCommitTitle] = useState('');
   const [commitBody, setCommitBody] = useState('');
@@ -132,38 +134,52 @@ export default function ProjectPage() {
       nav.removeEventListener('scroll', updateScrollIndicators);
       window.removeEventListener('resize', updateScrollIndicators);
     };
-  }, [updateScrollIndicators, loading]);
+  }, [updateScrollIndicators, project]);
+
+  const leaveProject = useLeaveProject();
 
   useEffect(() => {
     async function load() {
-      const [projRes, branchRes, statusRes] = await Promise.all([
-        fetch(projectApiPath(projectId)),
-        fetch(`${projectApiPath(projectId)}/git?action=branch`),
-        fetch(`${projectApiPath(projectId)}/git?action=status`),
-      ]);
-
-      setProject(await projRes.json());
-      setBranch((await branchRes.json()).branch);
-      setStatus(await statusRes.json());
-      setLoading(false);
+      const res = await fetch(projectApiPath(projectId));
+      if (res.status === 404) return leaveProject();
+      if (!res.ok) throw new Error(await failureMessage(res));
+      setProject(await res.json());
     }
-    load();
-  }, [projectId]);
+    load().catch(setLoadFailure);
+  }, [projectId, leaveProject]);
 
   const refreshStatus = useCallback(async () => {
-    const res = await fetch(`${projectApiPath(projectId)}/git?action=status`);
-    setStatus(await res.json());
-  }, [projectId]);
+    try {
+      const res = await fetch(`${projectApiPath(projectId)}/git?action=status`);
+      if (res.status === 404) return leaveProject();
+      if (!res.ok) throw new Error(await failureMessage(res));
+      setStatus(await res.json());
+      setStatusError(null);
+    } catch (err) {
+      setStatusError((err as Error).message);
+    }
+  }, [projectId, leaveProject]);
 
-  const reloadChanges = useCallback(async () => {
-    if (tab !== 'changes') return;
-    setStatus(null);
+  const missing = project?.missing;
+  const onChanges = tab === 'changes';
+
+  // Read once for the count on the tab, and afresh each time Changes is opened.
+  const loadStatus = useCallback(async () => {
+    if (missing === undefined) return;
+    if (missing) {
+      setStatusError('Not cloned on this machine');
+      return;
+    }
+    if (onChanges) setStatus(null);
     await refreshStatus();
-  }, [tab, refreshStatus]);
+  }, [missing, onChanges, refreshStatus]);
 
-  useLoad(reloadChanges);
+  useLoad(loadStatus);
 
-  if (loading) {
+  // Without the project there is no page, so this one goes to the crash screen.
+  if (loadFailure) throw loadFailure;
+
+  if (project === null) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-foreground/50">Loading...</div>
@@ -175,9 +191,14 @@ export default function ProjectPage() {
     status === null
       ? 0
       : status.staged.length + status.unstaged.length + status.untracked.length;
-  const hasPushTargets = Object.keys(project?.push ?? {}).length > 0;
+  const hasPushTargets = Object.keys(project.push ?? {}).length > 0;
   const pushTabs = new Set<string>(['push', 'sudo']);
-  const visibleTabs = tabs.filter((t) => !pushTabs.has(t.id) || hasPushTargets);
+  const checkoutTabs = new Set<string>(['changes', 'commit', 'files']);
+  const visibleTabs = tabs.filter(
+    (t) =>
+      (!pushTabs.has(t.id) || hasPushTargets) &&
+      (!checkoutTabs.has(t.id) || !project.missing)
+  );
 
   return (
     <div className="h-dvh bg-background flex flex-col">
@@ -202,31 +223,29 @@ export default function ProjectPage() {
             </svg>
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-lg font-semibold truncate">{project?.id}</h1>
+            <h1 className="text-lg font-semibold truncate">{project.id}</h1>
             <div className="text-sm text-foreground/50 flex items-center gap-2">
-              {project?.missing ? (
+              {project.missing ? (
                 <span className="px-1.5 py-0.5 rounded text-xs bg-foreground/10 text-foreground/40">
                   not cloned
                 </span>
               ) : (
                 <span className="px-1.5 py-0.5 bg-foreground/10 rounded text-xs">
-                  {branch}
+                  {project.branch}
                 </span>
               )}
-              {project?.hold && <HoldBadge />}
+              {project.hold && <HoldBadge />}
             </div>
           </div>
           {showingFile ? (
             <WrapToggle wordWrap={wordWrap} setWordWrap={setWordWrap} />
           ) : (
-            project && (
-              <ProjectKebabMenu
-                project={project}
-                hasChanges={changeCount > 0}
-                onChanged={() => window.location.reload()}
-                onClosed={() => goHome(router)}
-              />
-            )
+            <ProjectKebabMenu
+              project={project}
+              hasChanges={changeCount > 0}
+              onChanged={() => window.location.reload()}
+              onClosed={() => goHome(router)}
+            />
           )}
         </div>
 
@@ -290,7 +309,7 @@ export default function ProjectPage() {
         {/* Notes are pinned to the repo, not to one checkout of it: pinboard keys its
             files by the canonical id. A session started from a note still opens in this
             checkout. */}
-        {tab === 'pinboard' && project && (
+        {tab === 'pinboard' && (
           <PinboardView
             projectId={projectId}
             canonicalId={project.canonicalId}
@@ -307,6 +326,7 @@ export default function ProjectPage() {
           <ChangesView
             projectId={projectId}
             status={status}
+            statusError={statusError}
             onRefresh={refreshStatus}
             goBack={goBack}
           />
@@ -323,20 +343,16 @@ export default function ProjectPage() {
             setPending={setPending}
           />
         )}
-        {tab === 'run' && (
-          <RunView projectId={projectId} urls={project?.urls} />
-        )}
-        {tab === 'cli' && project && <CLIView projectId={projectId} />}
-        {tab === 'claude' && project && (
+        {tab === 'run' && <RunView projectId={projectId} urls={project.urls} />}
+        {tab === 'cli' && <CLIView projectId={projectId} />}
+        {tab === 'claude' && (
           <ClaudeView projectId={projectId} canonicalId={project.canonicalId} />
         )}
         {/* Todos belong to the repo, not to one checkout of it: rdooit keys its tables by
             the canonical id, and a worktree id makes no legal table name. */}
-        {tab === 'dooit' && project && (
-          <DooitView projectId={project.canonicalId} />
-        )}
+        {tab === 'dooit' && <DooitView projectId={project.canonicalId} />}
         {/* A worktree's push deploys from its own branch, not from the main checkout's. */}
-        {tab === 'push' && project?.worktreeName && (
+        {tab === 'push' && project.worktreeName && (
           <div className="px-4 pt-4">
             <WorktreeSyncNotice
               repoId={project.canonicalId}
@@ -348,7 +364,7 @@ export default function ProjectPage() {
         {tab === 'sudo' && <SudoView projectId={projectId} />}
         {/* Worktrees belong to the repo, so a worktree page lists its own siblings
             alongside itself rather than an empty board of its own. */}
-        {tab === 'wtman' && project && (
+        {tab === 'wtman' && (
           <WtmanView
             projectId={project.canonicalId}
             currentProjectId={project.id}

@@ -12,11 +12,14 @@ import { projectApiPath, projectPagePath } from '@/lib/project-paths';
 export function ChangesView({
   projectId,
   status,
+  statusError,
   onRefresh,
   goBack,
 }: {
   projectId: string;
   status: GitStatus | null;
+  /** Why the last status could not be read; null once one could. */
+  statusError: string | null;
   onRefresh: () => Promise<void>;
   goBack: (fallback: string) => void;
 }) {
@@ -211,7 +214,22 @@ export function ChangesView({
   if (!status) {
     return (
       <>
-        <div className="p-4 text-foreground/50">Loading...</div>
+        {statusError ? (
+          <div className="p-4 space-y-2 text-center">
+            <div className="text-red-500">Could not read the changes</div>
+            <pre className="p-2 text-xs text-left bg-foreground/5 border border-foreground/10 rounded overflow-x-auto whitespace-pre-wrap">
+              {statusError}
+            </pre>
+            <button
+              onClick={onRefresh}
+              className="px-3 py-1.5 text-xs bg-foreground/10 border border-foreground/15 rounded active:opacity-80"
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <div className="p-4 text-foreground/50">Loading...</div>
+        )}
         {diff}
       </>
     );
