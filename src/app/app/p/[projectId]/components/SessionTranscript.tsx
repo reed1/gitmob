@@ -13,6 +13,11 @@ import { sessionImageUrl } from './TranscriptImage';
 import type { SessionContext, WindowView } from './ClaudeView';
 import { ContextUsage } from './ContextUsage';
 import { SendTextModal } from './DesktopSendModals';
+import {
+  KebabMenu,
+  KebabMenuItem,
+  KebabMenuSeparator,
+} from '@/app/app/KebabMenu';
 import { projectApiPath } from '@/lib/project-paths';
 
 /** How close to the end still counts as reading the end, so a refresh keeps following it. */
@@ -48,8 +53,7 @@ export function SessionTranscript({
   const [messages, setMessages] = useState<RecallMessage[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [textOpen, setTextOpen] = useState(false);
+  const [sendText, setSendText] = useState<'type' | 'speak' | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followEnd = useRef(true);
 
@@ -121,90 +125,54 @@ export function SessionTranscript({
                 : sessionId}
           </div>
         </div>
-        <div className="relative shrink-0">
-          <button
-            onClick={() => setMenuOpen((open) => !open)}
-            className="p-2 rounded-lg bg-foreground/10 active:bg-foreground/20 transition-colors"
+        <KebabMenu
+          label="Transcript actions"
+          onLongPress={() => setSendText('speak')}
+        >
+          <KebabMenuItem onSelect={() => onOpenView('terminal')}>
+            Terminal
+          </KebabMenuItem>
+          <KebabMenuItem
+            onSelect={() => onOpenView('agenda')}
+            disabled={!hasAgenda}
           >
-            <svg
-              className="w-5 h-5 text-foreground/60"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 5v.01M12 12v.01M12 19v.01"
-              />
-            </svg>
-          </button>
-          {menuOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setMenuOpen(false)}
-              />
-              <div className="absolute right-0 top-full mt-1 z-20 bg-background border border-foreground/20 rounded-lg shadow-lg py-1 min-w-[140px]">
-                <button
-                  onClick={() => onOpenView('terminal')}
-                  className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10 whitespace-nowrap"
-                >
-                  Terminal
-                </button>
-                <button
-                  onClick={() => onOpenView('agenda')}
-                  disabled={!hasAgenda}
-                  className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10 whitespace-nowrap disabled:opacity-40"
-                >
-                  Agenda
-                </button>
-                <button
-                  onClick={() => onOpenView('plan')}
-                  className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10 whitespace-nowrap"
-                >
-                  Plan
-                </button>
-                <div className="my-1 border-t border-foreground/10" />
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    load();
-                    onRefreshContext();
-                  }}
-                  disabled={loading || !sessionId}
-                  className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10 whitespace-nowrap disabled:opacity-40"
-                >
-                  Refresh
-                </button>
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setTextOpen(true);
-                  }}
-                  aria-label="Send text"
-                  className="flex w-full items-center gap-1.5 px-4 py-2 text-sm hover:bg-foreground/10 whitespace-nowrap"
-                >
-                  Send
-                  <svg
-                    className="w-5 h-5 text-foreground/70"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 7V5h14v2M12 5v14M9 19h6"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+            Agenda
+          </KebabMenuItem>
+          <KebabMenuItem onSelect={() => onOpenView('plan')}>
+            Plan
+          </KebabMenuItem>
+          <KebabMenuSeparator />
+          <KebabMenuItem
+            onSelect={() => {
+              load();
+              onRefreshContext();
+            }}
+            disabled={loading || !sessionId}
+          >
+            Refresh
+          </KebabMenuItem>
+          <KebabMenuItem
+            onSelect={() => setSendText('type')}
+            ariaLabel="Send text"
+          >
+            <span className="flex items-center gap-1.5">
+              Send
+              <svg
+                className="w-5 h-5 text-foreground/70"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 7V5h14v2M12 5v14M9 19h6"
+                />
+              </svg>
+            </span>
+          </KebabMenuItem>
+        </KebabMenu>
       </div>
 
       <div
@@ -252,13 +220,14 @@ export function SessionTranscript({
         )}
       </div>
 
-      {textOpen && (
+      {sendText && (
         <SendTextModal
           projectId={projectId}
           canonicalId={canonicalId}
           windowId={windowId}
           title={title}
-          onClose={() => setTextOpen(false)}
+          startSpeaking={sendText === 'speak'}
+          onClose={() => setSendText(null)}
         />
       )}
     </div>

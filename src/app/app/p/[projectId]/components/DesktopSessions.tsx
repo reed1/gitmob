@@ -3,12 +3,18 @@
 import { useState } from 'react';
 import { addToast, apiFetch } from '@/lib/api';
 import { COMMON_COMMANDS, type CommonCommand } from '@/lib/desktop-keys';
+import {
+  KebabMenu,
+  KebabMenuItem,
+  KebabMenuSeparator,
+} from '@/app/app/KebabMenu';
 import { NewSessionModal } from '@/app/app/NewSessionModal';
 import {
   claudeSessionId,
   type DesktopSession,
   type WindowView,
 } from './ClaudeView';
+import { SendTextModal } from './DesktopSendModals';
 import { ContextUsage } from './ContextUsage';
 import { projectApiPath } from '@/lib/project-paths';
 
@@ -31,12 +37,10 @@ export function DesktopSessions({
   onOpenWindow: (windowId: string, view: WindowView) => void;
   onOpenSearch: () => void;
 }) {
-  const [menuWindowId, setMenuWindowId] = useState<string | null>(null);
+  const [speakingTo, setSpeakingTo] = useState<DesktopSession | null>(null);
   const [newOpen, setNewOpen] = useState(false);
 
   const sendCommand = async (windowId: string, command: CommonCommand) => {
-    setMenuWindowId(null);
-
     const res = await apiFetch(`${projectApiPath(projectId)}/desktop`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -107,6 +111,17 @@ export function DesktopSessions({
         />
       )}
 
+      {speakingTo && (
+        <SendTextModal
+          projectId={projectId}
+          canonicalId={canonicalId}
+          windowId={speakingTo.windowId}
+          title={speakingTo.title}
+          startSpeaking
+          onClose={() => setSpeakingTo(null)}
+        />
+      )}
+
       {sessions?.map((session) => (
         <div
           key={session.windowId}
@@ -129,91 +144,45 @@ export function DesktopSessions({
             </div>
           </button>
 
-          <div className="relative shrink-0">
-            <button
-              onClick={() =>
-                setMenuWindowId(
-                  menuWindowId === session.windowId ? null : session.windowId
-                )
-              }
-              className="p-2 rounded-lg bg-foreground/10 active:bg-foreground/20 transition-colors"
+          <KebabMenu
+            label={`Actions for ${session.title}`}
+            onLongPress={() => setSpeakingTo(session)}
+          >
+            <KebabMenuItem
+              onSelect={() => onOpenWindow(session.windowId, 'terminal')}
             >
-              <svg
-                className="w-5 h-5 text-foreground/60"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 5v.01M12 12v.01M12 19v.01"
-                />
-              </svg>
-            </button>
-            {menuWindowId === session.windowId && (
+              Terminal
+            </KebabMenuItem>
+            {claudeSessionId(session) && (
               <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setMenuWindowId(null)}
-                />
-                <div className="absolute right-0 top-full mt-1 z-20 bg-background border border-foreground/20 rounded-lg shadow-lg py-1 min-w-[120px]">
-                  <button
-                    onClick={() => {
-                      setMenuWindowId(null);
-                      onOpenWindow(session.windowId, 'terminal');
-                    }}
-                    className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10"
-                  >
-                    Terminal
-                  </button>
-                  {claudeSessionId(session) && (
-                    <>
-                      <button
-                        onClick={() => {
-                          setMenuWindowId(null);
-                          onOpenWindow(session.windowId, 'transcript');
-                        }}
-                        className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10"
-                      >
-                        Transcript
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuWindowId(null);
-                          onOpenWindow(session.windowId, 'agenda');
-                        }}
-                        disabled={!session.hasAgenda}
-                        className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10 disabled:opacity-40"
-                      >
-                        Agenda
-                      </button>
-                      <button
-                        onClick={() => {
-                          setMenuWindowId(null);
-                          onOpenWindow(session.windowId, 'plan');
-                        }}
-                        className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10"
-                      >
-                        Plan
-                      </button>
-                    </>
-                  )}
-                  <div className="my-1 border-t border-foreground/10" />
-                  {COMMON_COMMANDS.map((command) => (
-                    <button
-                      key={command}
-                      onClick={() => sendCommand(session.windowId, command)}
-                      className="block w-full px-4 py-2 text-sm text-left hover:bg-foreground/10"
-                    >
-                      {command}
-                    </button>
-                  ))}
-                </div>
+                <KebabMenuItem
+                  onSelect={() => onOpenWindow(session.windowId, 'transcript')}
+                >
+                  Transcript
+                </KebabMenuItem>
+                <KebabMenuItem
+                  onSelect={() => onOpenWindow(session.windowId, 'agenda')}
+                  disabled={!session.hasAgenda}
+                >
+                  Agenda
+                </KebabMenuItem>
+                <KebabMenuItem
+                  onSelect={() => onOpenWindow(session.windowId, 'plan')}
+                >
+                  Plan
+                </KebabMenuItem>
               </>
             )}
-          </div>
+            <KebabMenuSeparator />
+            {COMMON_COMMANDS.map((command) => (
+              <KebabMenuItem
+                key={command}
+                onSelect={() => sendCommand(session.windowId, command)}
+              >
+                {command}
+              </KebabMenuItem>
+            ))}
+          </KebabMenu>
         </div>
       ))}
     </div>

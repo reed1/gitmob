@@ -31,12 +31,15 @@ export function SendTextModal({
   canonicalId,
   windowId,
   title,
+  startSpeaking,
   onClose,
 }: {
   projectId: string;
   canonicalId: string;
   windowId: string;
   title: string;
+  /** Open already dictating. */
+  startSpeaking: boolean;
   onClose: () => void;
 }) {
   const [text, setText] = useState('');
@@ -99,6 +102,7 @@ export function SendTextModal({
             projectId={canonicalId}
             textareaRef={textareaRef}
             onChange={setText}
+            autoStart={startSpeaking}
           />
           <div className="flex gap-2">
             <button

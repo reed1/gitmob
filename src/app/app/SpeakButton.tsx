@@ -19,7 +19,7 @@ const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
 // How often the recorder hands over what it has encoded, so the upload trails speech by this much.
 const TIMESLICE_MS = 250;
 
-type Phase = 'idle' | 'recording' | 'transcribing';
+type Phase = 'idle' | 'starting' | 'recording' | 'transcribing';
 
 /**
  * Dictation straight into a textarea, transcribed by the rvoice STT server on rdzero. Every
@@ -29,14 +29,19 @@ export function SpeakButton({
   projectId,
   textareaRef,
   onChange,
+  autoStart = false,
 }: {
   projectId: string;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   onChange: (value: string) => void;
+  /** Start recording as soon as the button is on screen. */
+  autoStart?: boolean;
 }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const recorderRef = useRef<MediaRecorder | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const mounted = useRef(false);
+  const autoStarted = useRef(false);
 
   // A phone that dims and locks mid-sentence suspends the recorder, and the tail of what was
   // said never reaches the encoder. Hold the screen awake for as long as we are recording.
@@ -101,6 +106,7 @@ export function SpeakButton({
       : await postRecording(audio, projectId);
     if (text === null) return null;
 
+    if (!mounted.current) return text;
     if (text) insertAtCaret(text);
     else addToast('Heard nothing', 'warning');
     return text;
@@ -128,6 +134,7 @@ export function SpeakButton({
       addToast('This browser cannot record Opus');
       return;
     }
+    setPhase('starting');
 
     // The microphone is only offered on a secure origin, so `mediaDevices` itself is missing
     // on the plain-HTTP fronts — same failure to the user either way.
@@ -138,6 +145,11 @@ export function SpeakButton({
       });
     } catch {
       addToast('No microphone — allow it, and open an HTTPS front');
+      setPhase('idle');
+      return;
+    }
+    if (!mounted.current) {
+      for (const track of stream.getTracks()) track.stop();
       return;
     }
 
@@ -179,6 +191,26 @@ export function SpeakButton({
     keepScreenAwake();
   };
 
+  // Closing the dialog mid-sentence releases the microphone; what was said is still kept in the
+  // recordings.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (recorderRef.current?.state === 'recording')
+        recorderRef.current.stop();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!autoStart || autoStarted.current) return;
+    const timer = setTimeout(() => {
+      autoStarted.current = true;
+      start();
+    }, 0);
+    return () => clearTimeout(timer);
+  });
+
   if (phase === 'idle') {
     return (
       <button
@@ -187,6 +219,18 @@ export function SpeakButton({
       >
         <MicIcon />
         Speak
+      </button>
+    );
+  }
+
+  if (phase === 'starting') {
+    return (
+      <button
+        disabled
+        className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg bg-foreground/10 border border-foreground/15 opacity-50"
+      >
+        <MicIcon />
+        Starting...
       </button>
     );
   }

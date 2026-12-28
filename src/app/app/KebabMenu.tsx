@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useLongPress } from '@/lib/use-long-press';
 import { useOutsideClick } from '@/lib/use-outside-click';
 
 const CloseKebabMenu = createContext<() => void>(() => {
@@ -21,15 +22,25 @@ const CloseKebabMenu = createContext<() => void>(() => {
 export function KebabMenu({
   label,
   disabled = false,
+  onLongPress,
   children,
 }: {
   label: string;
   disabled?: boolean;
+  /** A shortcut past the menu, for the action it is opened for most. */
+  onLongPress?: () => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useOutsideClick(open, menuRef, () => setOpen(false));
+  const longPress = useLongPress(
+    onLongPress &&
+      (() => {
+        setOpen(false);
+        onLongPress();
+      })
+  );
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -46,10 +57,11 @@ export function KebabMenu({
       onClick={(e) => e.stopPropagation()}
     >
       <button
+        {...longPress}
         onClick={() => setOpen(!open)}
         disabled={disabled}
         aria-label={label}
-        className="p-2 rounded-lg bg-foreground/10 active:bg-foreground/20 transition-colors disabled:opacity-40"
+        className="select-none p-2 rounded-lg bg-foreground/10 active:bg-foreground/20 transition-colors disabled:opacity-40"
       >
         <svg
           className="w-5 h-5 text-foreground/60"

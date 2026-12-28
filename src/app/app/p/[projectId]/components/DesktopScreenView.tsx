@@ -57,7 +57,7 @@ export function DesktopScreenView({
   const [loading, setLoading] = useState(true);
   const [wrap, setWrap] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [textOpen, setTextOpen] = useState(false);
+  const [sendText, setSendText] = useState<'type' | 'speak' | null>(null);
   const [keysOpen, setKeysOpen] = useState(false);
   const [question, setQuestion] = useState<PendingQuestion | null>(null);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(null);
@@ -214,7 +214,10 @@ export function DesktopScreenView({
             </svg>
           </button>
         )}
-        <KebabMenu label="Window actions">
+        <KebabMenu
+          label="Window actions"
+          onLongPress={() => setSendText('speak')}
+        >
           <KebabMenuMore>
             {onOpenView && (
               <>
@@ -245,7 +248,7 @@ export function DesktopScreenView({
             </>
           )}
           <KebabMenuItem
-            onSelect={() => setTextOpen(true)}
+            onSelect={() => setSendText('type')}
             ariaLabel="Send text"
           >
             <span className="flex items-center gap-1.5">
@@ -382,13 +385,14 @@ export function DesktopScreenView({
         </pre>
       )}
 
-      {textOpen && (
+      {sendText && (
         <SendTextModal
           projectId={projectId}
           canonicalId={canonicalId}
           windowId={windowId}
           title={title}
-          onClose={() => setTextOpen(false)}
+          startSpeaking={sendText === 'speak'}
+          onClose={() => setSendText(null)}
         />
       )}
 
