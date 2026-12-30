@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useLeaveProject } from '@/app/app/p/[projectId]/LeaveProject';
 import { SendKeysModal, SendTextModal } from './DesktopSendModals';
 import { addToast, apiFetch } from '@/lib/api';
+import { copyText } from '@/lib/clipboard';
 import { COMMON_COMMANDS, type CommonCommand } from '@/lib/desktop-keys';
 import { projectApiPath } from '@/lib/project-paths';
 import { QuestionWizard } from '@/app/app/PendingQuestions';
@@ -142,6 +143,18 @@ export function DesktopScreenView({
     if (res.ok) addToast(`Sent ${command}`, 'success');
   };
 
+  /** Copies a message that points another session at this one. */
+  const copySessionMessage = async () => {
+    const res = await apiFetch(
+      `${projectApiPath(projectId)}/desktop/transcript-path?window=${encodeURIComponent(windowId)}`
+    );
+    if (!res.ok) return;
+    const { transcriptPath } = await res.json();
+    if (await copyText(`Look at claude session ${transcriptPath}. `))
+      addToast('Copied the session message', 'success');
+    else addToast('Could not copy to the clipboard');
+  };
+
   // Only on the way in: the prompt sits at the bottom, but a poll must not yank the view
   // back down while the screen is being read.
   useEffect(() => {
@@ -229,6 +242,9 @@ export function DesktopScreenView({
                 </KebabMenuItem>
                 <KebabMenuItem onSelect={() => onOpenView('plan')}>
                   Plan
+                </KebabMenuItem>
+                <KebabMenuItem onSelect={copySessionMessage}>
+                  Copy session ID
                 </KebabMenuItem>
               </>
             )}

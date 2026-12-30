@@ -351,6 +351,16 @@ export async function sessionImagePath(
   return (await claudexDesktop(['image', windowId, String(position)])).trim();
 }
 
+export async function sessionTranscriptPath(windowId: string): Promise<string> {
+  const session: { transcript_path: string | null } = JSON.parse(
+    await run('claudex', ['session', 'get', windowId])
+  );
+  if (!session.transcript_path) {
+    throw new Error(`The session in window ${windowId} has no transcript`);
+  }
+  return session.transcript_path;
+}
+
 /** Every question a session is blocked on, oldest first. */
 export async function listPendingQuestions(): Promise<PendingQuestion[]> {
   const rows: ClaudexQuestionRow[] = JSON.parse(
