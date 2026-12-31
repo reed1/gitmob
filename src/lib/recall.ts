@@ -74,6 +74,12 @@ const RECENTS_LIMIT = 10;
 /** Messages either side of a match, so a hit reads as an exchange rather than one line. */
 const CONTEXT_MESSAGES = 1;
 
+/**
+ * How `recall read` fails on a session whose transcript Claude Code has cleaned up. recall answers
+ * searches and lists from its index, which keeps a session after its file is deleted.
+ */
+const TRANSCRIPT_GONE = 'No such file or directory (os error 2)';
+
 function recall<T>(args: string[]): Promise<T> {
   return new Promise((resolve, reject) => {
     execFile(
@@ -113,20 +119,60 @@ export async function searchSessions(
     String(CONTEXT_MESSAGES),
   ]);
 
-  return results.slice(0, SEARCH_LIMIT).map((hit) => ({
-    sessionId: hit.session_id,
-    cwd: hit.cwd,
-    timestamp: hit.timestamp,
-    messages: hit.relevant_messages,
-  }));
+  // A hit without messages is either a deleted transcript or a match recall could not quote, as
+  // with a "quoted phrase". Only reading it tells which, so no more are read than are shown.
+  const unquoted = results
+    .filter((hit) => hit.relevant_messages.length === 0)
+    .slice(0, SEARCH_LIMIT);
+  const opened = new Map(
+    (await openSessions(unquoted)).map((hit) => [hit.sessionId, hit])
+  );
+
+  return results
+    .flatMap((hit) => {
+      if (hit.relevant_messages.length === 0) {
+        return opened.get(hit.session_id) ?? [];
+      }
+      return {
+        sessionId: hit.session_id,
+        cwd: hit.cwd,
+        timestamp: hit.timestamp,
+        messages: hit.relevant_messages,
+      };
+    })
+    .slice(0, SEARCH_LIMIT);
 }
 
-/** The message a session opened with — its subject, as far as a list row is concerned. */
-async function openingMessage(
+/** Each session with the message it opened with, leaving out those whose transcript is gone. */
+async function openSessions(rows: RecallRawSessionRow[]): Promise<RecallHit[]> {
+  const hits = await Promise.all(
+    rows.map(async (row) => {
+      const messages = await readMessages(row.session_id);
+      if (!messages) return [];
+      const opening =
+        messages.find((message) => message.role === 'user') ?? messages[0];
+      return {
+        sessionId: row.session_id,
+        cwd: row.cwd,
+        timestamp: row.timestamp,
+        messages: opening ? [opening] : [],
+      };
+    })
+  );
+  return hits.flat();
+}
+
+async function readMessages(
   sessionId: string
-): Promise<RecallMessage | undefined> {
-  const { messages } = await readSession(sessionId);
-  return messages.find((message) => message.role === 'user') ?? messages[0];
+): Promise<RecallMessage[] | null> {
+  try {
+    return (await readSession(sessionId)).messages;
+  } catch (err) {
+    if (err instanceof Error && err.message.includes(TRANSCRIPT_GONE)) {
+      return null;
+    }
+    throw err;
+  }
 }
 
 /**
@@ -146,17 +192,7 @@ export async function recentSessions(cwd: string): Promise<RecallHit[]> {
     String(LOOKBACK),
   ]);
 
-  return Promise.all(
-    sessions.slice(0, RECENTS_LIMIT).map(async (session) => {
-      const opening = await openingMessage(session.session_id);
-      return {
-        sessionId: session.session_id,
-        cwd: session.cwd,
-        timestamp: session.timestamp,
-        messages: opening ? [opening] : [],
-      };
-    })
-  );
+  return openSessions(sessions.slice(0, RECENTS_LIMIT));
 }
 
 export async function readSession(sessionId: string): Promise<RecallSession> {
